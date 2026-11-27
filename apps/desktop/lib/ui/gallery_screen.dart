@@ -28,13 +28,23 @@ class _GalleryScreenState extends State<GalleryScreen> {
   String _query = '';
   bool _onlyFavorites = false;
   int? _albumId;
+  bool _loading = true;
   List<MediaItem> _items = [];
   List<Album> _albums = [];
+  final _searchController = TextEditingController();
+
+  bool get _filtered => _query.isNotEmpty || _onlyFavorites || _albumId != null;
 
   @override
   void initState() {
     super.initState();
     _reload();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -44,6 +54,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     setState(() {
       _items = items;
       _albums = albums;
+      _loading = false;
     });
   }
 
@@ -83,6 +94,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
+              controller: _searchController,
               decoration: const InputDecoration(
                 labelText: 'Buscar por nombre',
                 prefixIcon: Icon(Icons.search),
@@ -125,47 +137,111 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ),
             ),
           Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 200,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-              ),
-              itemCount: _items.length,
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                return FutureBuilder<File>(
-                  future: widget.cache.get(item, widget.media.absolutePath(item)),
-                  builder: (context, snapshot) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: snapshot.hasData
-                              ? Image.file(snapshot.data!, fit: BoxFit.cover, width: double.infinity)
-                              : const Center(child: CircularProgressIndicator()),
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _items.isEmpty
+                    ? _buildEmptyState()
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(12),
+                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 200,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
                         ),
-                        Row(
-                          children: [
-                            Expanded(child: Text(item.originalName, overflow: TextOverflow.ellipsis)),
-                            IconButton(
-                              icon: Icon(item.favorite ? Icons.star : Icons.star_border),
-                              onPressed: () async {
-                                await widget.media.setFavorite(item.id!, !item.favorite);
-                                _reload();
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
+                        itemCount: _items.length,
+                        itemBuilder: (context, index) {
+                          final item = _items[index];
+                          return FutureBuilder<File>(
+                            future: widget.cache.get(item, widget.media.absolutePath(item)),
+                            builder: (context, snapshot) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: snapshot.hasData
+                                        ? Image.file(snapshot.data!, fit: BoxFit.cover, width: double.infinity)
+                                        : const Center(child: CircularProgressIndicator()),
+                                  ),
+                                  Row(
+                                    children: [
+                                      Expanded(child: Text(item.originalName, overflow: TextOverflow.ellipsis)),
+                                      IconButton(
+                                        icon: Icon(item.favorite ? Icons.star : Icons.star_border),
+                                        onPressed: () async {
+                                          await widget.media.setFavorite(item.id!, !item.favorite);
+                                          _reload();
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    if (_filtered) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.search_off, size: 56, color: Colors.grey),
+            const SizedBox(height: 12),
+            const Text('No hay fotos que coincidan con este filtro'),
+            const SizedBox(height: 16),
+            FilledButton.tonal(
+              onPressed: () {
+                setState(() {
+                  _query = '';
+                  _onlyFavorites = false;
+                  _albumId = null;
+                  _searchController.clear();
+                });
+                _reload();
+              },
+              child: const Text('Quitar filtros'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final canPair = widget.pairing != null;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.photo_library_outlined, size: 72, color: Colors.grey.shade400),
+            const SizedBox(height: 16),
+            const Text('Tu biblioteca está vacía', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            const Text(
+              'Empareja el móvil para que suba sus fotos y vídeos por WiFi. '
+              'Se guardarán aquí, organizadas por fecha.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            if (canPair)
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PairingDialog(info: widget.pairing!),
+                )),
+                icon: const Icon(Icons.qr_code),
+                label: const Text('Emparejar móvil'),
+              )
+            else
+              const Text('No se pudo detectar la IP de la red local.', textAlign: TextAlign.center),
+          ],
+        ),
       ),
     );
   }
