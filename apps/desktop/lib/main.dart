@@ -24,7 +24,11 @@ Future<void> main() async {
   final token = Platform.environment['FOTOSYNC_TOKEN'] ?? 'cambia-este-token';
   final deviceName = Platform.localHostname;
   final server = SyncServer(uploads, token: token, deviceName: deviceName);
-  final port = await server.start(port: 8080);
+  // El 8080 suele estar ocupado (p. ej. steamwebhelper); el puerto real se
+  // publica igualmente por mDNS y viaja dentro del QR de emparejamiento.
+  final port = await server.start(
+    port: int.tryParse(Platform.environment['FOTOSYNC_PORT'] ?? '') ?? 8765,
+  );
 
   final discovery = DiscoveryService(deviceName: deviceName);
   await discovery.start(port);

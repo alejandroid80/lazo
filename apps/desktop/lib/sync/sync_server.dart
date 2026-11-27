@@ -17,7 +17,7 @@ class SyncServer {
 
   int get port => _server?.port ?? 0;
 
-  Future<int> start({int port = 8080}) async {
+  Future<int> start({int port = 8765}) async {
     final router = Router()
       ..get('/api/health', _health)
       ..post('/api/media/check', _check)
