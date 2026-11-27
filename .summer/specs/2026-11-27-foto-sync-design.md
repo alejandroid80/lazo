@@ -68,7 +68,7 @@ Responsabilidad: galería, biblioteca en disco y extremo servidor de la sincroni
 | `UploadManager` | Sesiones de subida por `uploadId`, ensamblado de chunks, verificación de hash | `PathLayout`, `MediaRepository` |
 | `MediaRepository` | Acceso a SQLite: indexar, consultar, favoritos, búsqueda | `database.dart` (drift) |
 | `AlbumRepository` | Operaciones CRUD de álbumes y pertenencia | `database.dart` (drift) |
-| `ThumbnailCache` | Genera y cachea miniaturas de imagen y miniatura de vídeo | `MediaRepository` |
+| `ThumbnailCache` | Genera miniaturas reales de imágenes (paquete `image`) y una miniatura marcador para vídeos; la extracción del primer frame de vídeo queda para v2 | `MediaRepository` |
 
 ### 4.3 `apps/mobile`
 
@@ -231,7 +231,7 @@ La creación del código y de la estructura del proyecto no depende de esa insta
 1. **H1 — Núcleo y servidor**: `packages/core`, esquema SQLite, `SyncServer`, emparejamiento y subida manual desde el móvil con dedup y reanudación.
 2. **H2 — Galería**: rejilla, miniaturas, favoritos, búsqueda y álbumes en la app de escritorio.
 3. **H3 — Automatización móvil**: `MediaObserver`, servicio en primer plano y cola con reintentos.
-4. **H4 — Vídeos y pulido**: miniaturas de vídeo, metadatos de duración, pruebas de integración y verificación manual.
+4. **H4 — Vídeos y pulido**: miniatura marcador de vídeo, metadatos de duración, pruebas de integración y verificación manual.
 
 Cada hito termina con sus pruebas correspondientes y deja una app ejecutable.
 
