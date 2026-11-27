@@ -100,7 +100,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _albums.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return FilterChip(
