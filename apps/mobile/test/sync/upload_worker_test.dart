@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:flutter_test/flutter/test.dart';
@@ -8,7 +7,6 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:foto_sync_mobile/data/local_db.dart';
 import 'package:foto_sync_mobile/data/upload_queue.dart';
 import 'package:foto_sync_mobile/sync/sync_client.dart';
-import 'package:foto_sync_mobile/sync/upload_worker.dart';
 
 class _FakeClient extends SyncClient {
   final List<int> received = [];
