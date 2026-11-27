@@ -231,7 +231,7 @@ La creación del código y de la estructura del proyecto no depende de esa insta
 1. **H1 — Núcleo y servidor**: `packages/core`, esquema SQLite, `SyncServer`, emparejamiento y subida manual desde el móvil con dedup y reanudación.
 2. **H2 — Galería**: rejilla, miniaturas, favoritos, búsqueda y álbumes en la app de escritorio.
 3. **H3 — Automatización móvil**: `MediaObserver`, servicio en primer plano y cola con reintentos.
-4. **H4 — Vídeos y pulido**: miniatura marcador de vídeo, metadatos de duración, pruebas de integración y verificación manual.
+4. **H4 — Vídeos y pulido**: miniatura marcador de vídeo, pruebas de integración y verificación manual. La columna `duration_ms` existe en el esquema pero se rellenará en una versión posterior.
 
 Cada hito termina con sus pruebas correspondientes y deja una app ejecutable.
 
