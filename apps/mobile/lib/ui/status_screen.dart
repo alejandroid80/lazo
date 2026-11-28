@@ -15,7 +15,7 @@ import 'synced_cleanup_screen.dart';
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
   final Future<void> Function() syncNow;
-  final Future<void> Function()? rescanNow;
+  final Future<int> Function()? rescanNow;
   final VoidCallback onPair;
   final SharedPreferences prefs;
   const StatusScreen({super.key, required this.queue, required this.syncNow, this.rescanNow, required this.onPair, required this.prefs});
@@ -117,10 +117,14 @@ class _StatusScreenState extends State<StatusScreen> {
                   builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
                 ));
                 if (changed == true) {
+                  int? count;
                   if (widget.rescanNow != null) {
-                    await widget.rescanNow!();
+                    count = await widget.rescanNow!();
                   }
                   await _reload();
+                  if (mounted && count != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Carpetas aplicadas: $count en cola')));
+                  }
                 }
               },
             ),
@@ -128,8 +132,11 @@ class _StatusScreenState extends State<StatusScreen> {
               icon: const Icon(Icons.refresh),
               tooltip: 'Reescanear carpetas seleccionadas',
               onPressed: widget.rescanNow == null ? null : () async {
-                await widget.rescanNow!();
+                final count = await widget.rescanNow!();
                 await _reload();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Carpetas aplicadas: $count en cola')));
+                }
               },
             ),
             IconButton(

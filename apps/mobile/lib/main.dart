@@ -53,10 +53,15 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (_pairing != null) startSyncService();
   }
 
-  Future<void> _syncNow({bool rescan = false}) async {
+  Future<int> _syncNow({bool rescan = false}) async {
     await widget.prefs.reload();
     if (rescan) {
       await FlutterForegroundTask.stopService();
+      for (var i = 0; i < 20; i++) {
+        final running = await FlutterForegroundTask.isRunningService;
+        if (!running) break;
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
       await widget.queue.clear();
       await widget.prefs.remove('lastSeenMs');
     }
@@ -72,10 +77,12 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (_pairing != null) {
       await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
     }
+    final pending = await widget.queue.pending();
     await db.close();
     if (rescan && _pairing != null) {
       await startSyncService();
     }
+    return pending.length;
   }
 
   @override
