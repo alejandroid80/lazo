@@ -46,7 +46,7 @@ class MediaObserver {
     return selected.map((id) => byId[id]).whereType<AssetPathEntity>().toList();
   }
 
-  Future<int> scan({bool canRequestPermission = true}) async {
+  Future<int> scan({bool canRequestPermission = true, Set<String> syncedUris = const {}}) async {
     if (!await _hasAccess(canRequestPermission)) return _lastSeenMs;
 
     final paths = await _resolvePaths();
@@ -59,10 +59,15 @@ class MediaObserver {
         if (ms <= _lastSeenMs) continue;
         final file = await asset.file;
         if (file == null) continue;
+        final uri = file.uri.toString();
+        if (syncedUris.contains(uri)) {
+          if (ms > newest) newest = ms;
+          continue;
+        }
         final name = asset.title ?? 'IMG_${asset.id}';
         await queue.enqueue(PendingUpload(
           sha256: '',
-          localUri: file.uri.toString(),
+          localUri: uri,
           originalName: name,
           mime: asset.mimeType ?? 'image/jpeg',
           size: await file.length(),

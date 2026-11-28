@@ -15,9 +15,10 @@ import 'synced_cleanup_screen.dart';
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
   final Future<void> Function() syncNow;
+  final Future<void> Function()? rescanNow;
   final VoidCallback onPair;
   final SharedPreferences prefs;
-  const StatusScreen({super.key, required this.queue, required this.syncNow, required this.onPair, required this.prefs});
+  const StatusScreen({super.key, required this.queue, required this.syncNow, this.rescanNow, required this.onPair, required this.prefs});
 
   @override
   State<StatusScreen> createState() => _StatusScreenState();
@@ -112,9 +113,13 @@ class _StatusScreenState extends State<StatusScreen> {
               icon: const Icon(Icons.folder_open),
               tooltip: 'Carpetas a sincronizar',
               onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(
+                final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
                   builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
                 ));
+                if (changed == true && widget.rescanNow != null) {
+                  await widget.rescanNow!();
+                  await _reload();
+                }
               },
             ),
             IconButton(

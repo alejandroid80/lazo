@@ -21,4 +21,6 @@ class UploadQueue {
 
   Future<void> remove(int id) =>
       _db.delete('pending_uploads', where: 'id = ?', whereArgs: [id]);
+
+  Future<void> clear() => _db.delete('pending_uploads');
 }

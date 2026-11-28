@@ -59,8 +59,9 @@ class SyncTaskHandler extends TaskHandler {
     final lastSeen = prefs.getInt('lastSeenMs') ?? 0;
     final selected = FolderSelectionStore(prefs).load();
     final observer = MediaObserver(queue, lastSeen, selectedAlbumIds: selected);
+    final syncedUris = await SyncedStore(db).allUris();
     // Sin Activity en este isolate: solo leer, nunca pedir permisos.
-    final newest = await observer.scan(canRequestPermission: false);
+    final newest = await observer.scan(canRequestPermission: false, syncedUris: syncedUris);
     await prefs.setInt('lastSeenMs', newest);
     await UploadWorker(queue, SyncClient(pairing), synced: SyncedStore(db)).runOnce();
     await db.close();

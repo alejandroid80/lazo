@@ -53,15 +53,22 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (_pairing != null) startSyncService();
   }
 
-  Future<void> _syncNow() async {
+  Future<void> _syncNow({bool rescan = false}) async {
     if (_pairing == null) return;
-    final selected = FolderSelectionStore(widget.prefs).load();
-    final observer = MediaObserver(widget.queue, widget.prefs.getInt('lastSeenMs') ?? 0, selectedAlbumIds: selected);
-    final newest = await observer.scan();
-    await widget.prefs.setInt('lastSeenMs', newest);
     final dir = await getApplicationDocumentsDirectory();
     final db = await LocalDb(dir.path).open();
-    await UploadWorker(widget.queue, SyncClient(_pairing!), synced: SyncedStore(db)).runOnce();
+    final syncedStore = SyncedStore(db);
+    final selected = FolderSelectionStore(widget.prefs).load();
+    if (rescan) {
+      await widget.queue.clear();
+      await widget.prefs.remove('lastSeenMs');
+    }
+    final lastSeen = rescan ? 0 : (widget.prefs.getInt('lastSeenMs') ?? 0);
+    final observer = MediaObserver(widget.queue, lastSeen, selectedAlbumIds: selected);
+    final syncedUris = await syncedStore.allUris();
+    final newest = await observer.scan(syncedUris: syncedUris);
+    await widget.prefs.setInt('lastSeenMs', newest);
+    await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
     await db.close();
   }
 
@@ -73,7 +80,8 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
             ? PairingScreen(onPaired: _onPaired)
             : StatusScreen(
                 queue: widget.queue,
-                syncNow: _syncNow,
+                syncNow: () => _syncNow(),
+                rescanNow: () => _syncNow(rescan: true),
                 prefs: widget.prefs,
                 onPair: () async {
                   await Navigator.of(context).push(MaterialPageRoute(
