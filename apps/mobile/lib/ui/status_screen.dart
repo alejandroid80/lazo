@@ -1,6 +1,8 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/local_db.dart';
 import '../data/synced_store.dart';
@@ -24,10 +26,14 @@ class _StatusScreenState extends State<StatusScreen> {
   List<PendingUpload> _pending = [];
   List<Map<String, Object?>> _synced = [];
   bool _loading = true;
+  int _thumbLevel = 1; // 0..3
+
+  static const List<double> _tileExtents = [92, 128, 168, 220];
 
   @override
   void initState() {
     super.initState();
+    _thumbLevel = widget.prefs.getInt('thumbLevel') ?? 1;
     _reload();
   }
 
@@ -69,6 +75,13 @@ class _StatusScreenState extends State<StatusScreen> {
     _reload();
   }
 
+  Future<void> _changeThumbLevel(int delta) async {
+    final next = (_thumbLevel + delta).clamp(0, _tileExtents.length - 1);
+    if (next == _thumbLevel) return;
+    setState(() => _thumbLevel = next);
+    await widget.prefs.setInt('thumbLevel', next);
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -77,6 +90,16 @@ class _StatusScreenState extends State<StatusScreen> {
         appBar: AppBar(
           title: const Text('FotoSync'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.zoom_out),
+              tooltip: 'Miniaturas más pequeñas',
+              onPressed: _thumbLevel == 0 ? null : () => _changeThumbLevel(-1),
+            ),
+            IconButton(
+              icon: const Icon(Icons.zoom_in),
+              tooltip: 'Miniaturas más grandes',
+              onPressed: _thumbLevel == _tileExtents.length - 1 ? null : () => _changeThumbLevel(1),
+            ),
             IconButton(
               icon: const Icon(Icons.folder_open),
               tooltip: 'Carpetas a sincronizar',
@@ -123,24 +146,17 @@ class _StatusScreenState extends State<StatusScreen> {
     if (_pending.isEmpty) {
       return const Center(child: Text('No hay fotos pendientes de sincronizar'));
     }
-    return ListView.builder(
+    return _buildGrid(
       itemCount: _pending.length,
       itemBuilder: (context, index) {
         final item = _pending[index];
         final isError = item.status == 'error';
-        return ListTile(
-          leading: Icon(
-            Icons.cloud_off,
-            color: isError ? Colors.red : Colors.grey,
-            semanticLabel: 'No sincronizada',
-          ),
-          title: Text(item.originalName),
-          subtitle: Text(
-            '${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: isError ? const Icon(Icons.error_outline, color: Colors.red) : Text('${item.nextChunk}'),
+        return _MediaTile(
+          assetId: item.assetId,
+          title: item.originalName,
+          subtitle: '${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}',
+          synced: false,
+          isError: isError,
         );
       },
     );
@@ -150,7 +166,7 @@ class _StatusScreenState extends State<StatusScreen> {
     if (_synced.isEmpty) {
       return const Center(child: Text('Aún no hay fotos sincronizadas con el PC'));
     }
-    return ListView.builder(
+    return _buildGrid(
       itemCount: _synced.length,
       itemBuilder: (context, index) {
         final item = _synced[index];
@@ -159,21 +175,133 @@ class _StatusScreenState extends State<StatusScreen> {
         final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
         final syncedAt = item['synced_at'] as int?;
         final when = syncedAt == null ? '' : _formatDate(DateTime.fromMillisecondsSinceEpoch(syncedAt));
-        return ListTile(
-          leading: const Icon(
-            Icons.cloud_outlined,
-            color: Colors.green,
-            semanticLabel: 'Sincronizada con el PC',
-          ),
-          title: Text(title),
-          subtitle: Text(when.isEmpty ? 'Sincronizada con el PC' : 'Sincronizada con el PC · $when'),
+        return _MediaTile(
+          assetId: item['asset_id'] as String?,
+          title: title,
+          subtitle: when.isEmpty ? 'Sincronizada con el PC' : 'Sincronizada · $when',
+          synced: true,
+          isError: false,
         );
       },
+    );
+  }
+
+  Widget _buildGrid({required int itemCount, required Widget Function(BuildContext, int) itemBuilder}) {
+    final extent = _tileExtents[_thumbLevel];
+    return GridView.builder(
+      padding: const EdgeInsets.all(8),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: extent,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.78,
+      ),
+      itemCount: itemCount,
+      itemBuilder: itemBuilder,
     );
   }
 
   String _formatDate(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+}
+
+class _MediaTile extends StatefulWidget {
+  final String? assetId;
+  final String title;
+  final String subtitle;
+  final bool synced;
+  final bool isError;
+  const _MediaTile({required this.assetId, required this.title, required this.subtitle, required this.synced, required this.isError});
+
+  @override
+  State<_MediaTile> createState() => _MediaTileState();
+}
+
+class _MediaTileState extends State<_MediaTile> {
+  late Future<Uint8List?> _thumbFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _thumbFuture = _loadThumb();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MediaTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.assetId != widget.assetId) {
+      _thumbFuture = _loadThumb();
+    }
+  }
+
+  Future<Uint8List?> _loadThumb() async {
+    final id = widget.assetId;
+    if (id == null || id.isEmpty) return null;
+    try {
+      final asset = await AssetEntity.fromId(id);
+      if (asset == null) return null;
+      return await asset.thumbnailDataWithSize(const ThumbnailSize.square(300));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = widget.synced ? Icons.cloud_outlined : Icons.cloud_off;
+    final iconColor = widget.synced ? Colors.green : (widget.isError ? Colors.red : Colors.grey);
+    final label = widget.synced ? 'Sincronizada con el PC' : 'No sincronizada';
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FutureBuilder<Uint8List?>(
+                  future: _thumbFuture,
+                  builder: (context, snapshot) {
+                    final data = snapshot.data;
+                    if (data != null) {
+                      return Image.memory(data, fit: BoxFit.cover);
+                    }
+                    return Container(
+                      color: Colors.grey.shade200,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        snapshot.connectionState == ConnectionState.waiting ? Icons.image_outlined : Icons.broken_image_outlined,
+                        color: Colors.grey.shade600,
+                        size: 32,
+                      ),
+                    );
+                  },
+                ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Container(
+                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(icon, size: 18, color: iconColor, semanticLabel: label),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+            child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+            child: Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: widget.isError ? Colors.red : Colors.grey.shade700)),
+          ),
+        ],
+      ),
+    );
   }
 }
