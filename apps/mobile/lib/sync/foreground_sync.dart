@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/local_db.dart';
 import '../data/upload_queue.dart';
+import '../media/folder_selection.dart';
 import '../media/media_observer.dart';
 import '../sync/sync_client.dart';
 import '../sync/upload_worker.dart';
@@ -55,7 +56,8 @@ class SyncTaskHandler extends TaskHandler {
     final db = await LocalDb(dir.path).open();
     final queue = UploadQueue(db);
     final lastSeen = prefs.getInt('lastSeenMs') ?? 0;
-    final observer = MediaObserver(queue, lastSeen);
+    final selected = FolderSelectionStore(prefs).load();
+    final observer = MediaObserver(queue, lastSeen, selectedAlbumIds: selected);
     // Sin Activity en este isolate: solo leer, nunca pedir permisos.
     final newest = await observer.scan(canRequestPermission: false);
     await prefs.setInt('lastSeenMs', newest);

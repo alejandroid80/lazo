@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/local_db.dart';
 import 'data/upload_queue.dart';
+import 'media/folder_selection.dart';
 import 'media/media_observer.dart';
 import 'sync/foreground_sync.dart';
 import 'sync/sync_client.dart';
@@ -53,7 +54,8 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
 
   Future<void> _syncNow() async {
     if (_pairing == null) return;
-    final observer = MediaObserver(widget.queue, widget.prefs.getInt('lastSeenMs') ?? 0);
+    final selected = FolderSelectionStore(widget.prefs).load();
+    final observer = MediaObserver(widget.queue, widget.prefs.getInt('lastSeenMs') ?? 0, selectedAlbumIds: selected);
     final newest = await observer.scan();
     await widget.prefs.setInt('lastSeenMs', newest);
     await UploadWorker(widget.queue, SyncClient(_pairing!)).runOnce();
@@ -68,6 +70,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
             : StatusScreen(
                 queue: widget.queue,
                 syncNow: _syncNow,
+                prefs: widget.prefs,
                 onPair: () async {
                   await Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => PairingScreen(onPaired: _onPaired),

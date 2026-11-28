@@ -5,8 +5,9 @@ import '../data/upload_queue.dart';
 class MediaObserver {
   final UploadQueue queue;
   int _lastSeenMs;
+  final List<String>? selectedAlbumIds;
 
-  MediaObserver(this.queue, this._lastSeenMs);
+  MediaObserver(this.queue, this._lastSeenMs, {this.selectedAlbumIds});
 
   int get lastSeenMs => _lastSeenMs;
 
@@ -26,10 +27,29 @@ class MediaObserver {
     }
   }
 
+  static bool isDefaultCameraAlbum(AssetPathEntity path) {
+    final name = path.name.toLowerCase();
+    return path.isAll || name == 'camera' || name == 'dcim' || name.contains('dcim');
+  }
+
+  Future<List<AssetPathEntity>> _resolvePaths() async {
+    final all = await PhotoManager.getAssetPathList(
+      type: RequestType.common,
+    );
+    final selected = selectedAlbumIds;
+    if (selected == null) {
+      final defaults = all.where(isDefaultCameraAlbum).toList();
+      return defaults.isEmpty ? all.where((p) => p.isAll).toList() : defaults;
+    }
+    if (selected.isEmpty) return [];
+    final byId = {for (final p in all) p.id: p};
+    return selected.map((id) => byId[id]).whereType<AssetPathEntity>().toList();
+  }
+
   Future<int> scan({bool canRequestPermission = true}) async {
     if (!await _hasAccess(canRequestPermission)) return _lastSeenMs;
 
-    final paths = await PhotoManager.getAssetPathList(hasAll: true, onlyAll: true);
+    final paths = await _resolvePaths();
     var newest = _lastSeenMs;
     for (final path in paths) {
       final count = await path.assetCountAsync;
