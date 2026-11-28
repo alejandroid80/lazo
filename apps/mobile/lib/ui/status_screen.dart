@@ -11,13 +11,14 @@ import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
 import 'folders_screen.dart';
+import 'lazo_feedback.dart';
 import 'synced_cleanup_screen.dart';
 
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
   final SyncedStore syncedStore;
   final Future<void> Function() syncNow;
-  final Future<String> Function()? rescanNow;
+  final Future<int> Function()? rescanNow;
   final VoidCallback onPair;
   final SharedPreferences prefs;
   const StatusScreen({
@@ -180,16 +181,11 @@ class _StatusScreenState extends State<StatusScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Image.asset(
-            'packages/foto_sync_core/assets/lazo.webp',
-            height: 44,
-            fit: BoxFit.contain,
-            semanticLabel: 'Lazo, sincronización local de fotos',
-          ),
+          title: const Text('Lazo'),
           actions: [
             IconButton(
               icon: const Icon(Icons.bug_report_outlined),
-              tooltip: 'Debug',
+              tooltip: 'Diagnóstico',
               onPressed: _showDebug,
             ),
             IconButton(
@@ -204,30 +200,13 @@ class _StatusScreenState extends State<StatusScreen> {
                   ),
                 );
                 final changed = changedResult ?? false;
+                int? pendingCount;
                 if (changed && widget.rescanNow != null) {
-                  await widget.rescanNow!();
+                  pendingCount = await widget.rescanNow!();
                 }
                 await _reload();
-                if (changed && mounted) {
-                  final pendingLen = (await widget.queue.pending()).length;
-                  final selected = widget.prefs.getStringList(
-                    'selectedAlbumIds',
-                  );
-                  final info =
-                      'cola=$pendingLen sel=${selected == null ? 'null' : selected.join(',')} lastSeen=${widget.prefs.getInt('lastSeenMs')}, changed=${changed ? 'true' : 'false'}';
-                  await showDialog<void>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Rescan'),
-                      content: Text(info),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
-                  );
+                if (pendingCount != null && mounted) {
+                  await _showRescanResult(pendingCount);
                 }
               },
             ),
@@ -237,22 +216,10 @@ class _StatusScreenState extends State<StatusScreen> {
               onPressed: widget.rescanNow == null
                   ? null
                   : () async {
-                      final info = await widget.rescanNow!();
+                      final pendingCount = await widget.rescanNow!();
                       await _reload();
                       if (mounted) {
-                        await showDialog<void>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Rescan'),
-                            content: Text(info),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: const Text('OK'),
-                              ),
-                            ],
-                          ),
-                        );
+                        await _showRescanResult(pendingCount);
                       }
                     },
             ),
@@ -372,6 +339,65 @@ class _StatusScreenState extends State<StatusScreen> {
     return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
   }
 
+  Future<void> _showRescanResult(int pendingCount) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => LazoAlertDialog(
+        icon: Icons.check_circle_outline,
+        accentColor: LazoPalette.success,
+        title: 'Reescaneo completado',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+              decoration: BoxDecoration(
+                color: LazoPalette.primaryContainer,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '$pendingCount',
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      color: LazoPalette.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    pendingCount == 1
+                        ? 'elemento pendiente'
+                        : 'elementos pendientes',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: LazoPalette.foreground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'La cola ya refleja las carpetas seleccionadas.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: LazoPalette.foregroundMuted,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx),
+            icon: const Icon(Icons.check_rounded),
+            label: const Text('Listo'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showDebug() async {
     await widget.prefs.reload();
     final selected = widget.prefs.getStringList('selectedAlbumIds');
@@ -380,18 +406,70 @@ class _StatusScreenState extends State<StatusScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Debug sync'),
-        content: Text(
-          'pending=${pending.length}\nselected=${selected == null ? 'null' : selected.join(',')}\nlastSeenMs=$lastSeen',
+      builder: (ctx) => LazoAlertDialog(
+        icon: Icons.sync_rounded,
+        title: 'Estado de sincronización',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _StatusInfoRow(label: 'En la cola', value: '${pending.length}'),
+            const Divider(height: 20),
+            _StatusInfoRow(
+              label: 'Carpetas incluidas',
+              value: selected == null ? 'Todas' : '${selected.length}',
+            ),
+            const Divider(height: 20),
+            _StatusInfoRow(
+              label: 'Último análisis',
+              value: lastSeen == null
+                  ? 'Sin registro'
+                  : _formatDate(
+                      DateTime.fromMillisecondsSinceEpoch(lastSeen),
+                    ),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar'),
+            child: const Text('Listo'),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _StatusInfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _StatusInfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: LazoPalette.foregroundMuted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: LazoPalette.foreground,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -461,10 +539,11 @@ class _MediaTileState extends State<_MediaTile> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final icon = widget.synced ? Icons.cloud_outlined : Icons.cloud_off;
     final iconColor = widget.synced
-        ? Colors.green
-        : (widget.isError ? Colors.red : Colors.grey);
+        ? LazoPalette.success
+        : (widget.isError ? LazoPalette.error : colorScheme.primary);
     final label = widget.synced ? 'Sincronizada con el PC' : 'No sincronizada';
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -483,13 +562,13 @@ class _MediaTileState extends State<_MediaTile> {
                       return Image.memory(data, fit: BoxFit.cover);
                     }
                     return Container(
-                      color: Colors.grey.shade200,
+                      color: colorScheme.surfaceContainerHigh,
                       alignment: Alignment.center,
                       child: Icon(
                         snapshot.connectionState == ConnectionState.waiting
                             ? Icons.image_outlined
                             : Icons.broken_image_outlined,
-                        color: Colors.grey.shade600,
+                        color: colorScheme.onSurfaceVariant,
                         size: 32,
                       ),
                     );
@@ -500,7 +579,7 @@ class _MediaTileState extends State<_MediaTile> {
                   right: 4,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.black54,
+                      color: colorScheme.surface.withValues(alpha: 0.88),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.all(2),
@@ -521,7 +600,8 @@ class _MediaTileState extends State<_MediaTile> {
               widget.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           Padding(
@@ -530,9 +610,10 @@ class _MediaTileState extends State<_MediaTile> {
               widget.subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: widget.isError ? Colors.red : Colors.grey.shade700,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: widget.isError
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant,
               ),
             ),
           ),

@@ -10,6 +10,7 @@ import 'package:foto_sync_mobile/data/local_db.dart';
 import 'package:foto_sync_mobile/data/synced_store.dart';
 import 'package:foto_sync_mobile/data/upload_queue.dart';
 import 'package:foto_sync_mobile/ui/status_screen.dart';
+import 'package:foto_sync_mobile/ui/synced_cleanup_screen.dart';
 
 void main() {
   setUpAll(() {
@@ -47,6 +48,11 @@ void main() {
 
     expect(find.text('No hay fotos pendientes de sincronizar'), findsOneWidget);
     expect(find.text('Cola (0)'), findsOneWidget);
+    expect(find.text('Lazo'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Lazo, sincronización local de fotos'),
+      findsNothing,
+    );
 
     await tester.runAsync(() async {
       await queue.clear();
@@ -61,6 +67,7 @@ void main() {
     late Database db;
     late UploadQueue queue;
     var syncs = 0;
+    var rescans = 0;
 
     // La BD y el disco son I/O real: fuera de runAsync la zona FakeAsync los congela.
     await tester.runAsync(() async {
@@ -86,6 +93,10 @@ void main() {
             queue: queue,
             syncedStore: SyncedStore(db),
             syncNow: () async => syncs++,
+            rescanNow: () async {
+              rescans++;
+              return 126;
+            },
             onPair: () {},
             prefs: prefs,
           ),
@@ -93,6 +104,7 @@ void main() {
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
+
     await tester.pump();
 
     expect(find.text('a.jpg'), findsOneWidget);
@@ -106,11 +118,85 @@ void main() {
 
     expect(syncs, 1);
 
+    await tester.tap(find.byTooltip('Reescanear carpetas seleccionadas'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(rescans, 1);
+    expect(find.text('Reescaneo completado'), findsOneWidget);
+    expect(find.text('126'), findsOneWidget);
+    expect(find.text('elementos pendientes'), findsOneWidget);
+    expect(find.text('cola=126'), findsNothing);
+
+    await tester.tap(find.text('Listo'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Diagnóstico'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(find.text('Estado de sincronización'), findsOneWidget);
+    expect(find.text('En la cola'), findsOneWidget);
+    expect(find.text('Carpetas incluidas'), findsOneWidget);
+    expect(find.text('Último análisis'), findsOneWidget);
+    expect(find.textContaining('lastSeenMs'), findsNothing);
+
+    await tester.tap(find.text('Listo'));
+    await tester.pump();
+
     await tester.runAsync(() async {
       await db.close();
       await dir.delete(recursive: true);
     });
   });
+
+  testWidgets(
+    'confirma el borrado con un diálogo claro y no borra al cancelar',
+    (tester) async {
+      late Directory dir;
+      late Database db;
+      late SyncedStore synced;
+
+      await tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('fs_cleanup_dialog_');
+        db = await LocalDb(dir.path).open();
+        synced = SyncedStore(db);
+        await synced.markSynced(
+          'file:///tmp/one.jpg',
+          'hash-one',
+          originalName: 'one.jpg',
+          assetId: 'asset-one',
+        );
+        await tester.pumpWidget(
+          MaterialApp(home: SyncedCleanupScreen(synced: synced)),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      await tester.tap(find.text('Borrar seleccionadas (1)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('¿Borrar elementos sincronizados?'), findsOneWidget);
+      expect(
+        find.text(
+          'Se eliminará 1 elemento del móvil. Esta acción no se puede deshacer.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        expect(await synced.count(), 1);
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+    },
+  );
 
   testWidgets(
     'el pellizco redimensiona miniaturas y un dedo desplaza la rejilla',

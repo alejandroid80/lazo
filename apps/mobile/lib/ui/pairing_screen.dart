@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'lazo_feedback.dart';
 
 class PairingScreen extends StatefulWidget {
   final Future<void> Function(PairingInfo) onPaired;
@@ -45,8 +46,11 @@ class _PairingScreenState extends State<PairingScreen> {
       final info = PairingInfo.parse(raw);
       _save(info);
     } on FormatException {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('QR no válido')),
+      showLazoSnackBar(
+        context,
+        'El código QR no es válido.',
+        icon: Icons.qr_code_2_rounded,
+        isError: true,
       );
     }
   }

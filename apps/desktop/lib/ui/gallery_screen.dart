@@ -207,7 +207,17 @@ class _GalleryScreenState extends State<GalleryScreen> {
             title: const Text('Álbumes'),
             initiallyExpanded: true,
             children: _albums.isEmpty
-                ? [const ListTile(dense: true, title: Text('Sin álbumes', style: TextStyle(color: Colors.grey)))]
+                ? [
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        'Sin álbumes',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ]
                 : _albums.map((a) => _navTile(Icons.photo_album_outlined, a.name, _section == _NavSection.album && _albumId == a.id, () => _selectAlbum(a.id!), indent: 16)).toList(),
           ),
           ExpansionTile(
@@ -320,11 +330,28 @@ class _GalleryScreenState extends State<GalleryScreen> {
                             borderRadius: BorderRadius.circular(8),
                             child: Image.file(
                               snapshot.data!, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
-                              errorBuilder: (_, _, _) => Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
+                              errorBuilder: (_, _, _) => Container(
+                                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           )
                         : snapshot.hasError
-                            ? Container(decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined))
+                            ? Container(
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              )
                             : const Center(child: CircularProgressIndicator());
                     return Stack(
                       fit: StackFit.expand,
@@ -334,8 +361,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
                           Positioned(
                             top: 6, left: 6,
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
-                              child: Icon(selected ? Icons.check_circle : Icons.radio_button_unchecked, color: selected ? Colors.lightGreenAccent : Colors.white),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surface
+                                    .withValues(alpha: 0.88),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                                color: selected
+                                    ? LazoPalette.success
+                                    : Theme.of(context).colorScheme.onSurface,
+                              ),
                             ),
                           ),
                         if (selected)
@@ -497,7 +535,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
     if (_filtered) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.search_off, size: 56, color: Colors.grey),
+          Icon(
+            Icons.search_off,
+            size: 56,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           const Text('No hay fotos que coincidan con este filtro'),
           const SizedBox(height: 16),
@@ -510,7 +552,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.photo_library_outlined, size: 72, color: Colors.grey.shade400),
+          Icon(
+            Icons.photo_library_outlined,
+            size: 72,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 16),
           const Text('Tu biblioteca está vacía', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
@@ -566,10 +612,10 @@ class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
     final item = widget.items[_index];
     final path = widget.media.absolutePath(item);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: LazoPalette.backgroundDarkest,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: LazoPalette.backgroundDarkest,
+        foregroundColor: LazoPalette.foreground,
         title: Text('${item.originalName}  (${_index + 1}/${widget.items.length})'),
       ),
       body: KeyboardListener(
@@ -590,7 +636,13 @@ class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
                 child: Image.file(
                   File(path),
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white, size: 64)),
+                  errorBuilder: (_, _, _) => Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      color: Theme.of(context).colorScheme.error,
+                      size: 64,
+                    ),
+                  ),
                 ),
               ),
             ),

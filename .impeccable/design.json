@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T22:26:06Z",
+  "title": "Design System: Lazo",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "neutral",
+        "displayName": "Dracula Background",
+        "canonical": "#282A36",
+        "tonalRamp": ["#0A0B0F", "#202128", "#383A45", "#525462", "#6E717F", "#8B8E9D", "#ABADBA", "#EEEEF1"]
+      },
+      "background-deep": {
+        "role": "neutral",
+        "displayName": "Deep Background",
+        "canonical": "#21222C",
+        "tonalRamp": ["#0A0B0E", "#202127", "#393A43", "#535460", "#6F717D", "#8D8E9B", "#ACADB8", "#EEEEF0"]
+      },
+      "background-viewer": {
+        "role": "neutral",
+        "displayName": "Viewer Black",
+        "canonical": "#191A21",
+        "tonalRamp": ["#0B0B0D", "#212126", "#393A41", "#53555D", "#6F717A", "#8D8E98", "#ACADB5", "#EEEEF0"]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#343746",
+        "tonalRamp": ["#0A0B0F", "#1F212A", "#373A47", "#515464", "#6D7182", "#8A8EA0", "#AAADBC", "#EDEEF1"]
+      },
+      "panel-raised": {
+        "role": "neutral",
+        "displayName": "Raised Panel",
+        "canonical": "#424450",
+        "tonalRamp": ["#0A0B0E", "#202128", "#383A44", "#525461", "#6E717E", "#8C8E9C", "#ABADB9", "#EEEEF1"]
+      },
+      "selection": {
+        "role": "neutral",
+        "displayName": "Selection",
+        "canonical": "#44475A",
+        "tonalRamp": ["#0A0B10", "#1F212B", "#373949", "#515467", "#6D7085", "#8A8EA3", "#A9ADBF", "#EDEEF2"]
+      },
+      "primary-container": {
+        "role": "primary",
+        "displayName": "Deep Purple Container",
+        "canonical": "#493A60",
+        "tonalRamp": ["#0D0914", "#251D32", "#403354", "#5C4C74", "#786992", "#9686B1", "#B4A6CC", "#F0EDF5"]
+      },
+      "secondary-container": {
+        "role": "secondary",
+        "displayName": "Deep Pink Container",
+        "canonical": "#55394B",
+        "tonalRamp": ["#10080D", "#2C1C26", "#4A3241", "#684B5D", "#86677A", "#A48498", "#C0A4B6", "#F2ECF0"]
+      },
+      "tertiary-container": {
+        "role": "tertiary",
+        "displayName": "Deep Cyan Container",
+        "canonical": "#354953",
+        "tonalRamp": ["#070C0F", "#182329", "#2C3D46", "#445963", "#607580", "#7D939E", "#9FB1BB", "#EBEFF1"]
+      },
+      "error-container": {
+        "role": "error",
+        "displayName": "Deep Red Container",
+        "canonical": "#5A3035",
+        "tonalRamp": ["#140708", "#321A1C", "#532E32", "#73474C", "#926367", "#B18084", "#CCA1A5", "#F5ECEC"]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Dracula Foreground",
+        "canonical": "#F8F8F2",
+        "tonalRamp": ["#0B0B0A", "#22221F", "#3B3B37", "#565651", "#72726D", "#8F8F8A", "#AEAEA9", "#EEEEED"]
+      },
+      "foreground-muted": {
+        "role": "neutral",
+        "displayName": "Muted Foreground",
+        "canonical": "#C6C7D4",
+        "tonalRamp": ["#0B0B0E", "#212127", "#393A43", "#53545F", "#70707C", "#8D8E9A", "#ACADB7", "#EEEEF0"]
+      },
+      "comment": {
+        "role": "neutral",
+        "displayName": "Comment Blue",
+        "canonical": "#6272A4",
+        "tonalRamp": ["#070A18", "#18203A", "#2C385F", "#445282", "#5F6FA1", "#7C8DC1", "#9DADD9", "#EBEEF8"]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Dracula Purple",
+        "canonical": "#BD93F9",
+        "tonalRamp": ["#10041E", "#2B1246", "#482371", "#663A98", "#8258B9", "#A076DA", "#BC9BEF", "#F1EBFD"]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Dracula Pink",
+        "canonical": "#FF79C6",
+        "tonalRamp": ["#1C0010", "#41002B", "#6B0049", "#950C69", "#B83686", "#DA57A5", "#F283C1", "#FEE7F2"]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Dracula Cyan",
+        "canonical": "#8BE9FD",
+        "tonalRamp": ["#000E11", "#02272D", "#06424D", "#13606D", "#0E7F92", "#3C9EB1", "#70BBCB", "#E3F1F5"]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Dracula Green",
+        "canonical": "#50FA7B",
+        "tonalRamp": ["#001003", "#012A0C", "#034819", "#10672A", "#068936", "#0AAC46", "#47CC67", "#DFF6E1"]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Dracula Orange",
+        "canonical": "#FFB86C",
+        "tonalRamp": ["#140801", "#321C03", "#533208", "#784907", "#9D6215", "#C17E2F", "#DAA164", "#F8ECE0"]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Dracula Red",
+        "canonical": "#FF5555",
+        "tonalRamp": ["#1F0001", "#460006", "#730110", "#A00E1D", "#CF202D", "#F3494B", "#FD867F", "#FFE9E6"]
+      },
+      "error-text": {
+        "role": "error",
+        "displayName": "Readable Error Red",
+        "canonical": "#FF8080",
+        "tonalRamp": ["#1E0002", "#45020B", "#710618", "#99212C", "#BB4347", "#DE6264", "#F58B89", "#FEE9E7"]
+      },
+      "inverse-primary": {
+        "role": "primary",
+        "displayName": "Inverse Purple",
+        "canonical": "#815CD6",
+        "tonalRamp": ["#0E0324", "#270E51", "#431C82", "#5F35AD", "#7A55CE", "#9774F0", "#B39CFC", "#EFECFE"]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Material 3 Title",
+        "purpose": "App-bar and screen titles."
+      },
+      "body": {
+        "displayName": "Material 3 Body",
+        "purpose": "Filenames, counts and supporting copy."
+      },
+      "label": {
+        "displayName": "Material 3 Label",
+        "purpose": "Tabs, transfer states and compact controls."
+      }
+    },
+    "shadows": [
+      {
+        "name": "material-card",
+        "value": "Material 3 default card elevation",
+        "purpose": "Subtle separation for photo cards; tonal layers remain the primary depth cue."
+      }
+    ],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Sync Action",
+      "kind": "button",
+      "refersTo": "sync-fab",
+      "description": "The primary queue action, kept clear and easy to reach.",
+      "html": "<button class=\"ds-sync\" aria-label=\"Sincronizar ahora\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M17.65 6.35A8 8 0 1 0 20 12h-2a6 6 0 1 1-1.76-4.24L13 11h7V4z\"/></svg></button>",
+      "css": ".ds-sync{width:56px;height:56px;border:0;border-radius:16px;background:#BD93F9;color:#282A36;display:grid;place-items:center;cursor:pointer;transition:filter .18s ease-out,transform .18s ease-out}.ds-sync svg{width:24px;height:24px;fill:currentColor}.ds-sync:hover{filter:brightness(1.06)}.ds-sync:active{transform:scale(.97)}.ds-sync:focus-visible{outline:2px solid #8BE9FD;outline-offset:3px}"
+    },
+    {
+      "name": "Photo Tile",
+      "kind": "card",
+      "refersTo": "media-card",
+      "description": "A contact-sheet tile with the photo first and its filename beneath.",
+      "html": "<article class=\"ds-photo\"><div class=\"ds-photo-preview\" aria-label=\"Vista previa de una foto\"></div><div class=\"ds-photo-name\">IMG_202604…</div><span class=\"ds-photo-status\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10z\"/></svg>Sincronizada</span></article>",
+      "css": ".ds-photo{width:180px;padding:8px;border-radius:12px;background:#343746;color:#F8F8F2;font:400 14px/20px Roboto, sans-serif}.ds-photo-preview{height:112px;border-radius:8px;background:#44475A}.ds-photo-name{margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-photo-status{display:flex;align-items:center;gap:6px;margin-top:4px;color:#50FA7B;font-size:12px;line-height:16px}.ds-photo-status svg{width:16px;height:16px;fill:currentColor}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "A filled search control that stays legible at rest and focus.",
+      "html": "<label class=\"ds-search\"><span>Buscar fotos</span><input aria-label=\"Buscar fotos\" placeholder=\"Nombre o fecha\" /></label>",
+      "css": ".ds-search{display:grid;gap:6px;color:#C6C7D4;font:500 12px/16px Roboto, sans-serif}.ds-search input{width:100%;padding:12px 14px;border:1px solid #6272A4;border-radius:12px;background:#343746;color:#F8F8F2;font:400 14px/20px Roboto, sans-serif}.ds-search input::placeholder{color:#C6C7D4}.ds-search input:focus{border:1.5px solid #BD93F9;outline:0}.ds-search input:focus-visible{box-shadow:0 0 0 2px #8BE9FD}"
+    },
+    {
+      "name": "Queue Tabs",
+      "kind": "nav",
+      "refersTo": "navigation-tabs",
+      "description": "Queue and synchronized views remain distinct and easy to scan.",
+      "html": "<nav class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Cola</button><button role=\"tab\" aria-selected=\"false\">Sincronizadas</button></nav>",
+      "css": ".ds-tabs{display:flex;gap:24px;border-bottom:1px solid #44475A;font:500 12px/16px Roboto, sans-serif}.ds-tabs button{position:relative;padding:12px 0;border:0;background:transparent;color:#C6C7D4;font:inherit;cursor:pointer}.ds-tabs button[aria-selected=true]{color:#BD93F9}.ds-tabs button[aria-selected=true]:after{position:absolute;right:0;bottom:-1px;left:0;height:3px;border-radius:3px 3px 0 0;background:#BD93F9;content:\"\"}.ds-tabs button:focus-visible{outline:2px solid #8BE9FD;outline-offset:3px}"
+    },
+    {
+      "name": "Error Status",
+      "kind": "custom",
+      "refersTo": "status-error",
+      "description": "An error uses the accessible red text tint and a red icon.",
+      "html": "<span class=\"ds-error\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2zm0-4h-2V6h2z\"/></svg>Error de sincronización</span>",
+      "css": ".ds-error{display:inline-flex;align-items:center;gap:6px;color:#FF8080;font:500 12px/16px Roboto, sans-serif}.ds-error svg{width:16px;height:16px;color:#FF5555;fill:currentColor}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Hoja de contactos",
+    "overview": "Lazo uses a photo-first contact sheet: a regular field of recognizable thumbnails, with transfer status readable at a glance. Dracula Classic supplies the dark ground and a restrained set of bright accents; standard Material 3 components keep familiar Android and desktop controls. Roboto and native platform behavior remain in place.\n\nThe same visual language serves Android folder selection, QR pairing, queue monitoring and cleanup, as well as the desktop library, albums, pairing and settings. The photos stay visually dominant, while state always has both a color and a label or icon. The interface describes local-network transfer and never implies cloud storage.",
+    "keyCharacteristics": [
+      "Photo-first, contact-sheet rhythm.",
+      "Dracula Classic colors on a dark, layered surface.",
+      "Familiar Material 3 controls across mobile and desktop.",
+      "Transfer states use color together with text or an icon."
+    ],
+    "rules": [
+      {
+        "name": "The Legible State Rule",
+        "body": "Pair every transfer-state color with a label or icon; color alone never communicates status.",
+        "section": "colors"
+      },
+      {
+        "name": "The Photo-First Rule",
+        "body": "Keep state marks compact and away from the important content of a thumbnail.",
+        "section": "colors"
+      },
+      {
+        "name": "The Native Type Rule",
+        "body": "Keep Roboto and the default Material 3 type roles; do not introduce a decorative display font.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do use the Dracula Classic palette consistently on both apps.",
+      "Do keep body and hint text in the foreground or muted-foreground roles.",
+      "Do show transfer states through both color and text or icon.",
+      "Do preserve QR pairing, folder selection, queue actions and explicit deletion as separate flows.",
+      "Do keep thumbnails recognizable and state marks compact."
+    ],
+    "donts": [
+      "Don't use comment blue for text; reserve it for non-text details.",
+      "Don't cover important photo content with selection or sync marks.",
+      "Don't add vampire-themed decoration or change product behavior to fit the palette.",
+      "Don't imply cloud storage or automatic deletion of originals."
+    ]
+  }
+}

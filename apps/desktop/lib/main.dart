@@ -130,7 +130,8 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Lazo',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      theme: LazoTheme.dracula,
+      themeMode: ThemeMode.dark,
       home: _buildHome(),
     );
   }

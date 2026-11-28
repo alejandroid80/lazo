@@ -60,7 +60,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (_pairing != null) startSyncService();
   }
 
-  Future<String> _syncNow({bool rescan = false}) async {
+  Future<int> _syncNow({bool rescan = false}) async {
     await widget.prefs.reload();
     final syncedStore = widget.syncedStore;
     if (rescan) {
@@ -86,19 +86,23 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (rescan && _pairing != null) {
       await startSyncService();
     }
-    return 'cola=${pending.length}';
+    return pending.length;
   }
 
   @override
   Widget build(BuildContext context) {
     return WithForegroundTask(
       child: MaterialApp(
+        theme: LazoTheme.dracula,
+        themeMode: ThemeMode.dark,
         home: _pairing == null
             ? PairingScreen(onPaired: _onPaired)
             : StatusScreen(
                 queue: widget.queue,
                 syncedStore: widget.syncedStore,
-                syncNow: () => _syncNow(),
+                syncNow: () async {
+                  await _syncNow();
+                },
                 rescanNow: () => _syncNow(rescan: true),
                 prefs: widget.prefs,
                 onPair: () async {

@@ -1,5 +1,6 @@
 export 'src/errors.dart';
 export 'src/hash.dart';
+export 'src/lazo_theme.dart';
 export 'src/models.dart';
 export 'src/path_layout.dart';
 export 'src/protocol.dart';

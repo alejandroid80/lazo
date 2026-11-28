@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:photo_manager/photo_manager.dart';
 import '../data/synced_store.dart';
+import 'lazo_feedback.dart';
 
 class SyncedCleanupScreen extends StatefulWidget {
   final SyncedStore synced;
@@ -39,15 +41,28 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     if (selected.isEmpty) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Borrar fotos sincronizadas'),
+      builder: (ctx) => LazoAlertDialog(
+        icon: Icons.delete_outline_rounded,
+        accentColor: LazoPalette.errorText,
+        title: '¿Borrar elementos sincronizados?',
         content: Text(
-          'Se van a borrar ${selected.length} foto(s)/vídeo(s) ya sincronizadas del móvil. '
-          'Esta acción no se puede deshacer en la app.',
+          'Se eliminará${selected.length == 1 ? '' : 'n'} '
+          '${selected.length} ${selected.length == 1 ? 'elemento' : 'elementos'} '
+          'del móvil. Esta acción no se puede deshacer.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Borrar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: LazoPalette.errorContainer,
+              foregroundColor: LazoPalette.errorText,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Borrar'),
+          ),
         ],
       ),
     );
@@ -61,6 +76,7 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     }
 
     var deletedCount = 0;
+    String? deletionError;
     try {
       if (ids.isNotEmpty) {
         final deletedIds = await PhotoManager.editor.deleteWithIds(ids);
@@ -75,14 +91,32 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
         }
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al borrar: $e')));
-      }
+      deletionError = e.toString();
     }
 
     if (!mounted) return;
     setState(() => _deleting = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Borradas $deletedCount foto(s)/vídeo(s).')));
+    if (deletionError != null) {
+      showLazoSnackBar(
+        context,
+        'No se pudo completar el borrado: $deletionError',
+        icon: Icons.error_outline_rounded,
+        isError: true,
+      );
+    } else if (deletedCount == 0) {
+      showLazoSnackBar(
+        context,
+        'No se eliminó ningún elemento. Comprueba los permisos de Android.',
+        icon: Icons.info_outline_rounded,
+        isError: true,
+      );
+    } else {
+      showLazoSnackBar(
+        context,
+        'Se han borrado $deletedCount elementos del móvil.',
+        icon: Icons.delete_outline_rounded,
+      );
+    }
     await _load();
   }
 
