@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
-import 'package:flutter_test/flutter/test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:foto_sync_mobile/data/local_db.dart';
 import 'package:foto_sync_mobile/data/upload_queue.dart';
 import 'package:foto_sync_mobile/sync/sync_client.dart';
+import 'package:foto_sync_mobile/sync/upload_worker.dart';
 
 class _FakeClient extends SyncClient {
   final List<int> received = [];
@@ -26,6 +27,11 @@ class _FakeClient extends SyncClient {
 }
 
 void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   test('el worker sube por chunks y limpia la cola', () async {
     final dir = await Directory.systemTemp.createTemp('fs_worker_');
     final file = File('${dir.path}/foto.jpg');
