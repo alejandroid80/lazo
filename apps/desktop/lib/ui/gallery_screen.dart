@@ -40,6 +40,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int? _albumId;
   String? _yearMonth;
   bool _loading = true;
+  bool _selectionMode = false;
+  final Set<int> _selectedIds = {};
   List<MediaItem> _items = [];
   List<Album> _albums = [];
   List<String> _yearMonths = [];
@@ -70,11 +72,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final albums = await widget.albums.list();
     final yms = await widget.media.listYearMonths();
     if (!mounted) return;
+    final visibleIds = items.map((e) => e.id).whereType<int>().toSet();
     setState(() {
       _items = items;
       _albums = albums;
       _yearMonths = yms;
       _loading = false;
+      _selectedIds.removeWhere((id) => !visibleIds.contains(id));
+      if (_selectedIds.isEmpty) _selectionMode = false;
     });
   }
 
@@ -83,39 +88,88 @@ class _GalleryScreenState extends State<GalleryScreen> {
   void _selectAlbum(int id) { setState(() { _section = _NavSection.album; _albumId = id; _yearMonth = null; }); _reload(); }
   void _selectYearMonth(String ym) { setState(() { _section = _NavSection.yearMonth; _yearMonth = ym; _albumId = null; }); _reload(); }
 
+  void _toggleSelection(MediaItem item) {
+    final id = item.id;
+    if (id == null) return;
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      } else {
+        _selectedIds.add(id);
+        _selectionMode = true;
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = _items.where((i) => i.id != null && _selectedIds.contains(i.id)).toList();
+    if (selected.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar fotos'),
+        content: Text('¿Eliminar ${selected.length} foto(s) de la biblioteca? Esta acción borra los archivos.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    for (final item in selected) {
+      await widget.media.deleteMedia(item);
+    }
+    _clearSelection();
+    await _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FotoSync'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.album),
-            tooltip: 'Gestionar álbumes',
-            onPressed: () async {
-              await Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => AlbumScreen(albums: widget.albums, media: widget.media, cache: widget.cache),
-              ));
-              _reload();
-            },
-          ),
-          if (widget.pairing != null)
-            IconButton(
-              icon: const Icon(Icons.qr_code),
-              tooltip: 'Emparejar móvil',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => PairingDialog(info: widget.pairing!),
-              )),
-            ),
-          if (widget.libraryPath != null && widget.onChangeLibrary != null)
-            IconButton(
-              icon: const Icon(Icons.settings),
-              tooltip: 'Ajustes',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SettingsScreen(currentPath: widget.libraryPath!, onSave: widget.onChangeLibrary!),
-              )),
-            ),
-        ],
+        leading: _selectionMode ? IconButton(icon: const Icon(Icons.close), onPressed: _clearSelection, tooltip: 'Cancelar selección') : null,
+        title: Text(_selectionMode ? '${_selectedIds.length} seleccionada(s)' : 'FotoSync'),
+        actions: _selectionMode
+            ? [
+                IconButton(icon: const Icon(Icons.select_all), tooltip: 'Seleccionar todo', onPressed: () => setState(() => _selectedIds.addAll(_items.map((e) => e.id).whereType<int>()))),
+                IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Eliminar seleccionadas', onPressed: _deleteSelected),
+              ]
+            : [
+                IconButton(
+                  icon: const Icon(Icons.album),
+                  tooltip: 'Gestionar álbumes',
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => AlbumScreen(albums: widget.albums, media: widget.media, cache: widget.cache),
+                    ));
+                    _reload();
+                  },
+                ),
+                if (widget.pairing != null)
+                  IconButton(
+                    icon: const Icon(Icons.qr_code),
+                    tooltip: 'Emparejar móvil',
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => PairingDialog(info: widget.pairing!),
+                    )),
+                  ),
+                if (widget.libraryPath != null && widget.onChangeLibrary != null)
+                  IconButton(
+                    icon: const Icon(Icons.settings),
+                    tooltip: 'Ajustes',
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => SettingsScreen(currentPath: widget.libraryPath!, onSave: widget.onChangeLibrary!),
+                    )),
+                  ),
+              ],
       ),
       body: Row(
         children: [
@@ -234,27 +288,55 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Widget _buildTile(BuildContext context, int index) {
     final item = _items[index];
+    final selected = item.id != null && _selectedIds.contains(item.id);
     return GestureDetector(
       onSecondaryTapDown: (details) => _showContextMenu(context, item, details.globalPosition),
-      onTap: () => _openViewer(index),
-      child: FutureBuilder<File>(
-        future: widget.cache.get(item, widget.media.absolutePath(item)),
-        builder: (context, snapshot) {
-          return Column(
+      onLongPress: () => _toggleSelection(item),
+      onTap: () {
+        if (_selectionMode) {
+          _toggleSelection(item);
+        } else {
+          _openViewer(index);
+        }
+      },
+      child: Stack(
+        children: [
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: snapshot.hasData
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          snapshot.data!, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
-                          errorBuilder: (_, _, _) => Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
-                        ),
-                      )
-                    : snapshot.hasError
-                        ? Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined))
-                        : const Center(child: CircularProgressIndicator()),
+                child: FutureBuilder<File>(
+                  future: widget.cache.get(item, widget.media.absolutePath(item)),
+                  builder: (context, snapshot) {
+                    final image = snapshot.hasData
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              snapshot.data!, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+                              errorBuilder: (_, _, _) => Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
+                            ),
+                          )
+                        : snapshot.hasError
+                            ? Container(decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined))
+                            : const Center(child: CircularProgressIndicator());
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        image,
+                        if (_selectionMode)
+                          Positioned(
+                            top: 6, left: 6,
+                            child: Container(
+                              decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(12)),
+                              child: Icon(selected ? Icons.check_circle : Icons.radio_button_unchecked, color: selected ? Colors.lightGreenAccent : Colors.white),
+                            ),
+                          ),
+                        if (selected)
+                          Container(decoration: BoxDecoration(border: Border.all(color: Theme.of(context).colorScheme.primary, width: 3), borderRadius: BorderRadius.circular(8))),
+                      ],
+                    );
+                  },
+                ),
               ),
               Row(
                 children: [
@@ -267,8 +349,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 ],
               ),
             ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -292,8 +374,6 @@ class _GalleryScreenState extends State<GalleryScreen> {
       position: RelativeRect.fromRect(position & const Size(40, 40), Offset.zero & overlay.size),
       items: const [
         PopupMenuItem(value: 'open', child: Text('Abrir')),
-        PopupMenuItem(value: 'open_with', child: Text('Abrir con…')),
-        PopupMenuItem(value: 'copy_file', child: Text('Copiar archivo')),
         PopupMenuItem(value: 'copy_path', child: Text('Copiar ruta')),
         PopupMenuItem(value: 'show_folder', child: Text('Mostrar en carpeta')),
         PopupMenuDivider(),
@@ -307,21 +387,6 @@ class _GalleryScreenState extends State<GalleryScreen> {
         final ok = await SystemOpen.open(path);
         if (!ok && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir el archivo.')));
-        }
-        break;
-      case 'open_with':
-        final ok = await SystemOpen.openWith(path);
-        if (!ok) {
-          await SystemOpen.open(File(path).parent.path);
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No hay selector "Abrir con" disponible; se abrió la carpeta.')));
-          }
-        }
-        break;
-      case 'copy_file':
-        final ok = await SystemOpen.copyFileUri(path);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Archivo copiado al portapapeles.' : 'No se pudo copiar el archivo (falta wl-copy/xclip).')));
         }
         break;
       case 'copy_path':
