@@ -177,8 +177,27 @@ class _GalleryScreenState extends State<GalleryScreen> {
                                 children: [
                                   Expanded(
                                     child: snapshot.hasData
-                                        ? Image.file(snapshot.data!, fit: BoxFit.cover, width: double.infinity)
-                                        : const Center(child: CircularProgressIndicator()),
+                                        ? ClipRRect(
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Image.file(
+                                              snapshot.data!,
+                                              fit: BoxFit.cover,
+                                              width: double.infinity,
+                                              height: double.infinity,
+                                              errorBuilder: (_, __, ___) => Container(
+                                                color: Colors.grey.shade300,
+                                                alignment: Alignment.center,
+                                                child: const Icon(Icons.broken_image_outlined),
+                                              ),
+                                            ),
+                                          )
+                                        : snapshot.hasError
+                                            ? Container(
+                                                color: Colors.grey.shade300,
+                                                alignment: Alignment.center,
+                                                child: const Icon(Icons.broken_image_outlined),
+                                              )
+                                            : const Center(child: CircularProgressIndicator()),
                                   ),
                                   Row(
                                     children: [
