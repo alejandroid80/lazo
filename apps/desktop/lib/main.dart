@@ -2,48 +2,171 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'data/album_repository.dart';
 import 'data/database.dart';
 import 'data/media_repository.dart';
-import 'data/album_repository.dart';
-import 'ui/gallery_screen.dart';
-import 'ui/thumbnail_cache.dart';
+import 'data/settings_store.dart';
 import 'sync/discovery.dart';
 import 'sync/sync_server.dart';
 import 'sync/upload_manager.dart';
-
+import 'ui/gallery_screen.dart';
+import 'ui/thumbnail_cache.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final base = await getApplicationDocumentsDirectory();
-  final layout = PathLayout(Directory('${base.path}/SincronizarFotos'));
-  await layout.ensureStructure();
-  final db = await AppDatabase(layout.databasePath).open();
-  final media = MediaRepository(db, layout);
-  final uploads = UploadManager(db, layout, media);
+  final supportDir = await getApplicationSupportDirectory();
+  final docsDir = await getApplicationDocumentsDirectory();
+  final fallback = '${docsDir.path}/SincronizarFotos';
+  final store = SettingsStore(supportDir);
+  final settings = await store.load(fallback);
+  runApp(FotoSyncApp(store: store, initialSettings: settings));
+}
 
-  final token = Platform.environment['FOTOSYNC_TOKEN'] ?? 'cambia-este-token';
-  final deviceName = Platform.localHostname;
-  final server = SyncServer(uploads, token: token, deviceName: deviceName);
-  // El 8080 suele estar ocupado (p. ej. steamwebhelper); el puerto real se
-  // publica igualmente por mDNS y viaja dentro del QR de emparejamiento.
-  final port = await server.start(
-    port: int.tryParse(Platform.environment['FOTOSYNC_PORT'] ?? '') ?? 8765,
-  );
+class FotoSyncApp extends StatefulWidget {
+  final SettingsStore store;
+  final AppSettings initialSettings;
+  const FotoSyncApp({super.key, required this.store, required this.initialSettings});
 
-  final discovery = DiscoveryService(deviceName: deviceName);
-  await discovery.start(port);
+  @override
+  State<FotoSyncApp> createState() => _FotoSyncAppState();
+}
 
-  final host = await _lanIp();
-  final pairing = PairingInfo(host: host, port: port, token: token);
+class _FotoSyncAppState extends State<FotoSyncApp> {
+  late AppSettings _settings;
+  Database? _db;
+  MediaRepository? _media;
+  AlbumRepository? _albums;
+  ThumbnailCache? _cache;
+  SyncServer? _server;
+  DiscoveryService? _discovery;
+  PairingInfo? _pairing;
+  bool _loading = true;
+  String? _error;
 
-  runApp(MaterialApp(
-    home: GalleryScreen(
-      media: media,
-      albums: AlbumRepository(db),
-      cache: ThumbnailCache(layout),
-      pairing: pairing,
-    ),
-  ));
+  @override
+  void initState() {
+    super.initState();
+    _settings = widget.initialSettings;
+    _boot();
+  }
+
+  @override
+  void dispose() {
+    _shutdown();
+    super.dispose();
+  }
+
+  Future<void> _shutdown() async {
+    await _discovery?.stop();
+    await _server?.stop();
+    await _db?.close();
+    _discovery = null;
+    _server = null;
+    _db = null;
+  }
+
+  Future<void> _boot() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      await _shutdown();
+      final layout = PathLayout(Directory(_settings.libraryPath));
+      await layout.ensureStructure();
+      final db = await AppDatabase(layout.databasePath).open();
+      final media = MediaRepository(db, layout);
+      final uploads = UploadManager(db, layout, media);
+      final albums = AlbumRepository(db);
+      final cache = ThumbnailCache(layout);
+
+      final token = Platform.environment['FOTOSYNC_TOKEN'] ?? 'cambia-este-token';
+      final deviceName = Platform.localHostname;
+      SyncServer server;
+      int port;
+      if (_server != null) {
+        server = _server!;
+        server.uploads = uploads;
+        port = server.port;
+      } else {
+        server = SyncServer(uploads, token: token, deviceName: deviceName);
+        port = await server.start(
+          port: int.tryParse(Platform.environment['FOTOSYNC_PORT'] ?? '') ?? 8765,
+        );
+      }
+
+      final discovery = _discovery ?? DiscoveryService(deviceName: deviceName);
+      if (_discovery == null) {
+        await discovery.start(port);
+      }
+
+      final host = await _lanIp();
+      final pairing = PairingInfo(host: host, port: port, token: token);
+
+      if (!mounted) return;
+      setState(() {
+        _db = db;
+        _media = media;
+        _albums = albums;
+        _cache = cache;
+        _server = server;
+        _discovery = discovery;
+        _pairing = pairing;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = '$e'; });
+    }
+  }
+
+  Future<void> _changeLibrary(String newPath) async {
+    final normalized = Directory(newPath).absolute.path;
+    final next = _settings.copyWith(libraryPath: normalized);
+    await widget.store.save(next);
+    _settings = next;
+    await _boot();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'FotoSync',
+      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      home: _buildHome(),
+    );
+  }
+
+  Widget _buildHome() {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('No se pudo iniciar FotoSync', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _boot, child: const Text('Reintentar')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return GalleryScreen(
+      media: _media!,
+      albums: _albums!,
+      cache: _cache!,
+      pairing: _pairing,
+      libraryPath: _settings.libraryPath,
+      onChangeLibrary: _changeLibrary,
+    );
+  }
 }
 
 Future<String> _lanIp() async {

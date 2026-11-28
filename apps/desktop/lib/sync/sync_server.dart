@@ -8,7 +8,7 @@ import 'package:shelf_router/shelf_router.dart';
 import 'upload_manager.dart';
 
 class SyncServer {
-  final UploadManager uploads;
+  UploadManager uploads;
   final String token;
   final String deviceName;
   HttpServer? _server;

@@ -5,6 +5,7 @@ import '../data/album_repository.dart';
 import '../data/media_repository.dart';
 import 'album_screen.dart';
 import 'pairing_dialog.dart';
+import 'settings_screen.dart';
 import 'thumbnail_cache.dart';
 
 class GalleryScreen extends StatefulWidget {
@@ -12,12 +13,16 @@ class GalleryScreen extends StatefulWidget {
   final AlbumRepository albums;
   final ThumbnailCache cache;
   final PairingInfo? pairing;
+  final String? libraryPath;
+  final Future<void> Function(String newPath)? onChangeLibrary;
   const GalleryScreen({
     super.key,
     required this.media,
     required this.albums,
     required this.cache,
     this.pairing,
+    this.libraryPath,
+    this.onChangeLibrary,
   });
 
   @override
@@ -83,8 +88,20 @@ class _GalleryScreenState extends State<GalleryScreen> {
           if (widget.pairing != null)
             IconButton(
               icon: const Icon(Icons.qr_code),
+              tooltip: 'Emparejar móvil',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => PairingDialog(info: widget.pairing!),
+              )),
+            ),
+          if (widget.libraryPath != null && widget.onChangeLibrary != null)
+            IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Ajustes',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SettingsScreen(
+                  currentPath: widget.libraryPath!,
+                  onSave: widget.onChangeLibrary!,
+                ),
               )),
             ),
         ],
@@ -95,10 +112,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Buscar por nombre',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                helperText: widget.libraryPath == null ? null : 'Biblioteca: ${widget.libraryPath}',
               ),
               onChanged: (value) {
                 _query = value;
