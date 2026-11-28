@@ -367,6 +367,62 @@ class _GalleryScreenState extends State<GalleryScreen> {
     _reload();
   }
 
+  Future<void> _addToAlbumFlow(List<MediaItem> targets) async {
+    final ids = targets.map((e) => e.id).whereType<int>().toList();
+    if (ids.isEmpty) return;
+    final albums = await widget.albums.list();
+    if (!mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Añadir a álbum'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, '__new__'),
+            child: const ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('Álbum nuevo…')),
+          ),
+          if (albums.isEmpty)
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8), child: Text('No hay álbumes existentes'))
+          else
+            ...albums.map((a) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, 'album:${a.id}'),
+                  child: ListTile(leading: const Icon(Icons.photo_album_outlined), title: Text(a.name)),
+                )),
+        ],
+      ),
+    );
+    if (choice == null) return;
+
+    int? albumId;
+    if (choice == '__new__') {
+      final controller = TextEditingController();
+        if (!context.mounted) return;
+      final name = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Nuevo álbum'),
+          content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Nombre')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Crear')),
+          ],
+        ),
+      );
+      if (name == null || name.isEmpty) return;
+      albumId = await widget.albums.create(name);
+    } else if (choice.startsWith('album:')) {
+      albumId = int.tryParse(choice.substring('album:'.length));
+    }
+    if (albumId == null) return;
+    for (final id in ids) {
+      await widget.albums.addMedia(albumId, id);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${ids.length} foto(s) añadida(s) al álbum.')));
+    }
+    _reload();
+  }
+
   Future<void> _showContextMenu(BuildContext context, MediaItem item, Offset position) async {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final selected = await showMenu<String>(
@@ -374,6 +430,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       position: RelativeRect.fromRect(position & const Size(40, 40), Offset.zero & overlay.size),
       items: const [
         PopupMenuItem(value: 'open', child: Text('Abrir')),
+        PopupMenuItem(value: 'add_album', child: Text('Añadir a álbum…')),
         PopupMenuItem(value: 'copy_path', child: Text('Copiar ruta')),
         PopupMenuItem(value: 'show_folder', child: Text('Mostrar en carpeta')),
         PopupMenuDivider(),
@@ -382,12 +439,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
     );
     if (selected == null) return;
     final path = widget.media.absolutePath(item);
+    final targets = (_selectionMode && item.id != null && _selectedIds.contains(item.id))
+        ? _items.where((i) => i.id != null && _selectedIds.contains(i.id)).toList()
+        : <MediaItem>[item];
     switch (selected) {
       case 'open':
         final ok = await SystemOpen.open(path);
         if (!ok && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir el archivo.')));
         }
+        break;
+      case 'add_album':
+        await _addToAlbumFlow(targets);
         break;
       case 'copy_path':
         await Clipboard.setData(ClipboardData(text: path));
@@ -400,11 +463,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
         }
         break;
       case 'delete':
+        if (!context.mounted) return;
         final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Eliminar foto'),
-            content: Text('¿Eliminar "${item.originalName}" de la biblioteca? Esta acción borra el archivo.'),
+            title: const Text('Eliminar foto(s)'),
+            content: Text('¿Eliminar ${targets.length} foto(s) de la biblioteca? Esta acción borra los archivos.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
               FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
@@ -412,7 +476,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
           ),
         );
         if (ok == true) {
-          await widget.media.deleteMedia(item);
+          for (final t in targets) {
+            await widget.media.deleteMedia(t);
+          }
+          _clearSelection();
           _reload();
         }
         break;
