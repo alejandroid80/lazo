@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS pending_uploads (
   attempts INTEGER NOT NULL DEFAULT 0,
   last_error TEXT,
   next_attempt_at INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  asset_id TEXT
 )''';
 
 const List<String> desktopSchema = [
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS synced_media (
   local_uri TEXT NOT NULL UNIQUE,
   sha256 TEXT NOT NULL,
   original_name TEXT NOT NULL DEFAULT '',
+  asset_id TEXT,
   synced_at INTEGER NOT NULL
 )""";
 

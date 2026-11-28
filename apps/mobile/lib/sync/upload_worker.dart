@@ -45,7 +45,7 @@ class UploadWorker {
         takenAt: item.takenAt,
       ));
       if (check.status == CheckStatus.exists) {
-        await synced?.markSynced(item.localUri, sha, originalName: item.originalName);
+        await synced?.markSynced(item.localUri, sha, originalName: item.originalName, assetId: item.assetId);
         await queue.remove(id);
         return;
       }
@@ -62,7 +62,7 @@ class UploadWorker {
         await queue.update(id, {'next_chunk': index});
       }
       await client.complete(uploadId);
-      await synced?.markSynced(item.localUri, sha, originalName: item.originalName);
+      await synced?.markSynced(item.localUri, sha, originalName: item.originalName, assetId: item.assetId);
       await queue.remove(id);
     } catch (error) {
       await _fail(id, item, error.toString());

@@ -7,6 +7,7 @@ import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
 import 'folders_screen.dart';
+import 'synced_cleanup_screen.dart';
 
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
@@ -64,6 +65,24 @@ class _StatusScreenState extends State<StatusScreen> {
               await Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
               ));
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_sweep_outlined),
+            tooltip: 'Borrar sincronizadas',
+            onPressed: () async {
+              final dir = await getApplicationDocumentsDirectory();
+              final db = await LocalDb(dir.path).open();
+              final store = SyncedStore(db);
+              if (!context.mounted) {
+                await db.close();
+                return;
+              }
+              await Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SyncedCleanupScreen(synced: store),
+              ));
+              await db.close();
+              _reload();
             },
           ),
           IconButton(icon: const Icon(Icons.link), onPressed: widget.onPair),

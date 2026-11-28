@@ -94,6 +94,7 @@ class PendingUpload {
   final String? lastError;
   final int nextAttemptAt;
   final int createdAt;
+  final String? assetId;
 
   const PendingUpload({
     this.id,
@@ -110,6 +111,7 @@ class PendingUpload {
     this.lastError,
     this.nextAttemptAt = 0,
     required this.createdAt,
+    this.assetId,
   });
 
   Map<String, Object?> toDb() => {
@@ -127,6 +129,7 @@ class PendingUpload {
         'last_error': lastError,
         'next_attempt_at': nextAttemptAt,
         'created_at': createdAt,
+        'asset_id': assetId,
       };
 
   factory PendingUpload.fromDb(Map<String, Object?> row) => PendingUpload(
@@ -144,5 +147,6 @@ class PendingUpload {
         lastError: row['last_error'] as String?,
         nextAttemptAt: (row['next_attempt_at'] as num).toInt(),
         createdAt: (row['created_at'] as num).toInt(),
+        assetId: row['asset_id'] as String?,
       );
 }

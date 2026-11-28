@@ -68,6 +68,7 @@ class MediaObserver {
           size: await file.length(),
           takenAt: ms,
           createdAt: DateTime.now().millisecondsSinceEpoch,
+          assetId: asset.id,
         ));
         if (ms > newest) newest = ms;
       }
