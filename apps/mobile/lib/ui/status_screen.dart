@@ -100,6 +100,11 @@ class _StatusScreenState extends State<StatusScreen> {
           title: const Text('FotoSync'),
           actions: [
             IconButton(
+              icon: const Icon(Icons.bug_report_outlined),
+              tooltip: 'Debug',
+              onPressed: _showDebug,
+            ),
+            IconButton(
               icon: const Icon(Icons.zoom_out),
               tooltip: 'Miniaturas más pequeñas',
               onPressed: _thumbLevel == 0 ? null : () => _changeThumbLevel(-1),
@@ -123,7 +128,7 @@ class _StatusScreenState extends State<StatusScreen> {
                   }
                   await _reload();
                   if (mounted && info != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info), duration: const Duration(seconds: 6)));
+                    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rescan'), content: Text(info!), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))]));
                   }
                 }
               },
@@ -135,7 +140,7 @@ class _StatusScreenState extends State<StatusScreen> {
                 final info = await widget.rescanNow!();
                 await _reload();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info), duration: const Duration(seconds: 6)));
+                  await showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: const Text('Rescan'), content: Text(info), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))]));
                 }
               },
             ),
@@ -236,6 +241,22 @@ class _StatusScreenState extends State<StatusScreen> {
   String _formatDate(DateTime dt) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  Future<void> _showDebug() async {
+    await widget.prefs.reload();
+    final selected = widget.prefs.getStringList('selectedAlbumIds');
+    final lastSeen = widget.prefs.getInt('lastSeenMs');
+    final pending = await widget.queue.pending();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Debug sync'),
+        content: Text('pending=${pending.length}\nselected=${selected == null ? 'null' : selected.join(',')}\nlastSeenMs=$lastSeen'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+      ),
+    );
   }
 }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
@@ -83,9 +84,11 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (rescan && _pairing != null) {
       await startSyncService();
     }
-    final sel = selected == null ? 'null' : selected.length.toString();
+    final sel = selected == null ? 'null' : selected.join('|');
     final names = debugPaths.map((p) => p.split(':').first).join(',');
-    return 'cola=${pending.length} sel=$sel paths=$names';
+    final msg = 'cola=${pending.length} sel=$sel paths=$names';
+    debugPrint('FOTOSYNC_RESYNC $msg');
+    return msg;
   }
 
   @override
