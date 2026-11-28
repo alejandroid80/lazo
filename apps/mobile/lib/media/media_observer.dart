@@ -35,6 +35,7 @@ class MediaObserver {
   Future<List<AssetPathEntity>> _resolvePaths() async {
     final all = await PhotoManager.getAssetPathList(
       type: RequestType.common,
+      filterOption: FilterOptionGroup(),
     );
     final selected = selectedAlbumIds;
     if (selected == null) {
@@ -44,6 +45,11 @@ class MediaObserver {
     if (selected.isEmpty) return [];
     final byId = {for (final p in all) p.id: p};
     return selected.map((id) => byId[id]).whereType<AssetPathEntity>().toList();
+  }
+
+  Future<List<String>> resolvePathsForDebug() async {
+    final paths = await _resolvePaths();
+    return paths.map((p) => '${p.name}:${p.id}:${p.isAll}').toList();
   }
 
   Future<int> scan({bool canRequestPermission = true, Set<String> syncedUris = const {}}) async {

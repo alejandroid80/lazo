@@ -15,7 +15,7 @@ import 'synced_cleanup_screen.dart';
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
   final Future<void> Function() syncNow;
-  final Future<int> Function()? rescanNow;
+  final Future<String> Function()? rescanNow;
   final VoidCallback onPair;
   final SharedPreferences prefs;
   const StatusScreen({super.key, required this.queue, required this.syncNow, this.rescanNow, required this.onPair, required this.prefs});
@@ -117,13 +117,13 @@ class _StatusScreenState extends State<StatusScreen> {
                   builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
                 ));
                 if (changed == true) {
-                  int? count;
+                  String? info;
                   if (widget.rescanNow != null) {
-                    count = await widget.rescanNow!();
+                    info = await widget.rescanNow!();
                   }
                   await _reload();
-                  if (mounted && count != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Carpetas aplicadas: $count en cola')));
+                  if (mounted && info != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info), duration: const Duration(seconds: 6)));
                   }
                 }
               },
@@ -132,10 +132,10 @@ class _StatusScreenState extends State<StatusScreen> {
               icon: const Icon(Icons.refresh),
               tooltip: 'Reescanear carpetas seleccionadas',
               onPressed: widget.rescanNow == null ? null : () async {
-                final count = await widget.rescanNow!();
+                final info = await widget.rescanNow!();
                 await _reload();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Carpetas aplicadas: $count en cola')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(info), duration: const Duration(seconds: 6)));
                 }
               },
             ),

@@ -53,7 +53,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (_pairing != null) startSyncService();
   }
 
-  Future<int> _syncNow({bool rescan = false}) async {
+  Future<String> _syncNow({bool rescan = false}) async {
     await widget.prefs.reload();
     if (rescan) {
       await FlutterForegroundTask.stopService();
@@ -71,6 +71,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     final selected = FolderSelectionStore(widget.prefs).load();
     final lastSeen = rescan ? 0 : (widget.prefs.getInt('lastSeenMs') ?? 0);
     final observer = MediaObserver(widget.queue, lastSeen, selectedAlbumIds: selected);
+    final debugPaths = await observer.resolvePathsForDebug();
     final syncedUris = await syncedStore.allUris();
     final newest = await observer.scan(syncedUris: syncedUris);
     await widget.prefs.setInt('lastSeenMs', newest);
@@ -82,7 +83,9 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     if (rescan && _pairing != null) {
       await startSyncService();
     }
-    return pending.length;
+    final sel = selected == null ? 'null' : selected.length.toString();
+    final names = debugPaths.map((p) => p.split(':').first).join(',');
+    return 'cola=${pending.length} sel=$sel paths=$names';
   }
 
   @override
