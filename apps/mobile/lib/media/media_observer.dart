@@ -10,9 +10,24 @@ class MediaObserver {
 
   int get lastSeenMs => _lastSeenMs;
 
-  Future<int> scan() async {
-    final state = await PhotoManager.requestPermissionExtend();
-    if (!state.isAuth && !state.hasAccess) return _lastSeenMs;
+  /// En el isolate de fondo de flutter_foreground_task no hay Activity, y
+  /// `requestPermissionExtend` revienta con un PlatformException. photo_manager
+  /// documenta `setIgnorePermissionCheck` exactamente para este caso.
+  Future<bool> _hasAccess(bool canRequestPermission) async {
+    if (!canRequestPermission) {
+      await PhotoManager.setIgnorePermissionCheck(true);
+      return true;
+    }
+    try {
+      final state = await PhotoManager.requestPermissionExtend();
+      return state.isAuth || state.hasAccess;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<int> scan({bool canRequestPermission = true}) async {
+    if (!await _hasAccess(canRequestPermission)) return _lastSeenMs;
 
     final paths = await PhotoManager.getAssetPathList(hasAll: true, onlyAll: true);
     var newest = _lastSeenMs;

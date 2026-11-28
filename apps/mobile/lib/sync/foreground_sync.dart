@@ -53,7 +53,8 @@ class SyncTaskHandler extends TaskHandler {
     final queue = UploadQueue(db);
     final lastSeen = prefs.getInt('lastSeenMs') ?? 0;
     final observer = MediaObserver(queue, lastSeen);
-    final newest = await observer.scan();
+    // Sin Activity en este isolate: solo leer, nunca pedir permisos.
+    final newest = await observer.scan(canRequestPermission: false);
     await prefs.setInt('lastSeenMs', newest);
     await UploadWorker(queue, SyncClient(pairing)).runOnce();
     await db.close();
