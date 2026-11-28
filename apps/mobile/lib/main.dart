@@ -54,14 +54,16 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
   }
 
   Future<void> _syncNow({bool rescan = false}) async {
+    await widget.prefs.reload();
+    if (rescan) {
+      await FlutterForegroundTask.stopService();
+      await widget.queue.clear();
+      await widget.prefs.remove('lastSeenMs');
+    }
     final dir = await getApplicationDocumentsDirectory();
     final db = await LocalDb(dir.path).open();
     final syncedStore = SyncedStore(db);
     final selected = FolderSelectionStore(widget.prefs).load();
-    if (rescan) {
-      await widget.queue.clear();
-      await widget.prefs.remove('lastSeenMs');
-    }
     final lastSeen = rescan ? 0 : (widget.prefs.getInt('lastSeenMs') ?? 0);
     final observer = MediaObserver(widget.queue, lastSeen, selectedAlbumIds: selected);
     final syncedUris = await syncedStore.allUris();
@@ -71,6 +73,9 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
       await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
     }
     await db.close();
+    if (rescan && _pairing != null) {
+      await startSyncService();
+    }
   }
 
   @override
