@@ -35,7 +35,7 @@ void main() {
     });
     await tester.pump();
 
-    expect(find.text('Todo sincronizado'), findsOneWidget);
+    expect(find.text('No hay fotos pendientes de sincronizar'), findsOneWidget);
 
     await tester.runAsync(() async {
       await db.close();

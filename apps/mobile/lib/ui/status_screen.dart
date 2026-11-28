@@ -21,8 +21,9 @@ class StatusScreen extends StatefulWidget {
 }
 
 class _StatusScreenState extends State<StatusScreen> {
-  List<PendingUpload> _items = [];
-  Set<String> _syncedUris = {};
+  List<PendingUpload> _pending = [];
+  List<Map<String, Object?>> _synced = [];
+  bool _loading = true;
 
   @override
   void initState() {
@@ -31,89 +32,148 @@ class _StatusScreenState extends State<StatusScreen> {
   }
 
   Future<void> _reload() async {
-    final items = await widget.queue.pending();
-    final synced = await _openSyncedUris();
+    final pending = await widget.queue.pending();
+    final synced = await _loadSynced();
     if (!mounted) return;
     setState(() {
-      _items = items;
-      _syncedUris = synced;
+      _pending = pending;
+      _synced = synced;
+      _loading = false;
     });
   }
 
-  Future<Set<String>> _openSyncedUris() async {
+  Future<List<Map<String, Object?>>> _loadSynced() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final db = await LocalDb(dir.path).open();
-      final uris = await SyncedStore(db).allUris();
+      final items = await SyncedStore(db).syncedItems();
       await db.close();
-      return uris;
+      return items;
     } catch (_) {
-      return {};
+      return [];
     }
+  }
+
+  Future<void> _openCleanup() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final db = await LocalDb(dir.path).open();
+    final store = SyncedStore(db);
+    if (!mounted) {
+      await db.close();
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SyncedCleanupScreen(synced: store),
+    ));
+    await db.close();
+    _reload();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('FotoSync'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.folder_open),
-            tooltip: 'Carpetas a sincronizar',
-            onPressed: () async {
-              await Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
-              ));
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_sweep_outlined),
-            tooltip: 'Borrar sincronizadas',
-            onPressed: () async {
-              final dir = await getApplicationDocumentsDirectory();
-              final db = await LocalDb(dir.path).open();
-              final store = SyncedStore(db);
-              if (!context.mounted) {
-                await db.close();
-                return;
-              }
-              await Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SyncedCleanupScreen(synced: store),
-              ));
-              await db.close();
-              _reload();
-            },
-          ),
-          IconButton(icon: const Icon(Icons.link), onPressed: widget.onPair),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await widget.syncNow();
-          _reload();
-        },
-        child: const Icon(Icons.sync),
-      ),
-      body: _items.isEmpty
-          ? const Center(child: Text('Todo sincronizado'))
-          : ListView.builder(
-              itemCount: _items.length,
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                final synced = _syncedUris.contains(item.localUri);
-                return ListTile(
-                  leading: Icon(
-                    synced ? Icons.cloud_done : Icons.cloud_off,
-                    color: synced ? Colors.green : Colors.grey,
-                    semanticLabel: synced ? 'Sincronizada' : 'No sincronizada',
-                  ),
-                  title: Text(item.originalName),
-                  subtitle: Text('${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}'),
-                  trailing: Text('${item.nextChunk}'),
-                );
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('FotoSync'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.folder_open),
+              tooltip: 'Carpetas a sincronizar',
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
+                ));
               },
             ),
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: 'Borrar sincronizadas',
+              onPressed: _openCleanup,
+            ),
+            IconButton(icon: const Icon(Icons.link), onPressed: widget.onPair),
+          ],
+          bottom: TabBar(
+            tabs: [
+              Tab(text: 'Cola (${_pending.length})'),
+              Tab(text: 'Sincronizadas (${_synced.length})'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: () async {
+            await widget.syncNow();
+            _reload();
+          },
+          child: const Icon(Icons.sync),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [
+                  _buildPending(),
+                  _buildSynced(),
+                ],
+              ),
+      ),
     );
+  }
+
+  Widget _buildPending() {
+    if (_pending.isEmpty) {
+      return const Center(child: Text('No hay fotos pendientes de sincronizar'));
+    }
+    return ListView.builder(
+      itemCount: _pending.length,
+      itemBuilder: (context, index) {
+        final item = _pending[index];
+        final isError = item.status == 'error';
+        return ListTile(
+          leading: Icon(
+            Icons.cloud_off,
+            color: isError ? Colors.red : Colors.grey,
+            semanticLabel: 'No sincronizada',
+          ),
+          title: Text(item.originalName),
+          subtitle: Text(
+            '${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: isError ? const Icon(Icons.error_outline, color: Colors.red) : Text('${item.nextChunk}'),
+        );
+      },
+    );
+  }
+
+  Widget _buildSynced() {
+    if (_synced.isEmpty) {
+      return const Center(child: Text('Aún no hay fotos sincronizadas con el PC'));
+    }
+    return ListView.builder(
+      itemCount: _synced.length,
+      itemBuilder: (context, index) {
+        final item = _synced[index];
+        final name = (item['original_name'] as String?)?.trim();
+        final uri = item['local_uri'] as String? ?? '';
+        final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
+        final syncedAt = item['synced_at'] as int?;
+        final when = syncedAt == null ? '' : _formatDate(DateTime.fromMillisecondsSinceEpoch(syncedAt));
+        return ListTile(
+          leading: const Icon(
+            Icons.cloud_outlined,
+            color: Colors.green,
+            semanticLabel: 'Sincronizada con el PC',
+          ),
+          title: Text(title),
+          subtitle: Text(when.isEmpty ? 'Sincronizada con el PC' : 'Sincronizada con el PC · $when'),
+        );
+      },
+    );
+  }
+
+  String _formatDate(DateTime dt) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${dt.year}-${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
   }
 }
