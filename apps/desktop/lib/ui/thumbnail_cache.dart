@@ -16,12 +16,23 @@ class ThumbnailCache {
   /// placeholder gris válido.
   Future<File> get(MediaItem item, String absolutePath) async {
     final target = layout.thumb(item.sha256);
-    if (await target.exists()) return target;
+    if (await target.exists() && await _isValidJpeg(target)) return target;
     await target.parent.create(recursive: true);
 
     final bytes = await _generate(absolutePath);
     await target.writeAsBytes(bytes, flush: true);
     return target;
+  }
+
+  Future<bool> _isValidJpeg(File file) async {
+    try {
+      final raf = await file.open();
+      final header = await raf.read(2);
+      await raf.close();
+      return header.length == 2 && header[0] == 0xFF && header[1] == 0xD8;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<Uint8List> _generate(String absolutePath) async {
