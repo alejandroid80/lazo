@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
@@ -34,7 +35,14 @@ class _StatusScreenState extends State<StatusScreen> {
   void initState() {
     super.initState();
     _thumbLevel = widget.prefs.getInt('thumbLevel') ?? 1;
+    _ensureMediaPermission();
     _reload();
+  }
+
+  Future<void> _ensureMediaPermission() async {
+    try {
+      await PhotoManager.requestPermissionExtend();
+    } catch (_) {}
   }
 
   Future<void> _reload() async {
@@ -153,6 +161,7 @@ class _StatusScreenState extends State<StatusScreen> {
         final isError = item.status == 'error';
         return _MediaTile(
           assetId: item.assetId,
+          localUri: item.localUri,
           title: item.originalName,
           subtitle: '${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}',
           synced: false,
@@ -177,6 +186,7 @@ class _StatusScreenState extends State<StatusScreen> {
         final when = syncedAt == null ? '' : _formatDate(DateTime.fromMillisecondsSinceEpoch(syncedAt));
         return _MediaTile(
           assetId: item['asset_id'] as String?,
+          localUri: item['local_uri'] as String?,
           title: title,
           subtitle: when.isEmpty ? 'Sincronizada con el PC' : 'Sincronizada · $when',
           synced: true,
@@ -209,11 +219,12 @@ class _StatusScreenState extends State<StatusScreen> {
 
 class _MediaTile extends StatefulWidget {
   final String? assetId;
+  final String? localUri;
   final String title;
   final String subtitle;
   final bool synced;
   final bool isError;
-  const _MediaTile({required this.assetId, required this.title, required this.subtitle, required this.synced, required this.isError});
+  const _MediaTile({required this.assetId, required this.localUri, required this.title, required this.subtitle, required this.synced, required this.isError});
 
   @override
   State<_MediaTile> createState() => _MediaTileState();
@@ -231,21 +242,32 @@ class _MediaTileState extends State<_MediaTile> {
   @override
   void didUpdateWidget(covariant _MediaTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.assetId != widget.assetId) {
+    if (oldWidget.assetId != widget.assetId || oldWidget.localUri != widget.localUri) {
       _thumbFuture = _loadThumb();
     }
   }
 
   Future<Uint8List?> _loadThumb() async {
     final id = widget.assetId;
-    if (id == null || id.isEmpty) return null;
-    try {
-      final asset = await AssetEntity.fromId(id);
-      if (asset == null) return null;
-      return await asset.thumbnailDataWithSize(const ThumbnailSize.square(300));
-    } catch (_) {
-      return null;
+    if (id != null && id.isNotEmpty) {
+      try {
+        final asset = await AssetEntity.fromId(id);
+        if (asset != null) {
+          final data = await asset.thumbnailDataWithSize(const ThumbnailSize.square(300));
+          if (data != null) return data;
+        }
+      } catch (_) {}
     }
+    final uri = widget.localUri;
+    if (uri != null && uri.isNotEmpty) {
+      try {
+        final file = File.fromUri(Uri.parse(uri));
+        if (await file.exists()) {
+          return await file.readAsBytes();
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   @override
