@@ -25,7 +25,7 @@ Future<void> main() async {
   final host = prefs.getString('host');
   final token = prefs.getString('token');
   if (host != null && token != null) {
-    pairing = PairingInfo(host: host, port: prefs.getInt('port') ?? 8080, token: token);
+    pairing = PairingInfo(host: host, port: prefs.getInt('port') ?? 8765, token: token);
   }
 
   runApp(FotoSyncApp(queue: queue, pairing: pairing, prefs: prefs));

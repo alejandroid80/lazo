@@ -13,7 +13,7 @@ class PairingScreen extends StatefulWidget {
 
 class _PairingScreenState extends State<PairingScreen> {
   final _host = TextEditingController();
-  final _port = TextEditingController(text: '8080');
+  final _port = TextEditingController(text: '8765');
   final _token = TextEditingController();
   bool _scanning = false;
 
@@ -27,7 +27,7 @@ class _PairingScreenState extends State<PairingScreen> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _host.text = prefs.getString('host') ?? '';
-      _port.text = (prefs.getInt('port') ?? 8080).toString();
+      _port.text = (prefs.getInt('port') ?? 8765).toString();
       _token.text = prefs.getString('token') ?? '';
     });
   }
@@ -74,7 +74,7 @@ class _PairingScreenState extends State<PairingScreen> {
                   ElevatedButton(
                     onPressed: () => _save(PairingInfo(
                       host: _host.text.trim(),
-                      port: int.tryParse(_port.text.trim()) ?? 8080,
+                      port: int.tryParse(_port.text.trim()) ?? 8765,
                       token: _token.text.trim(),
                     )),
                     child: const Text('Guardar'),

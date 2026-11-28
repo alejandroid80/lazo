@@ -45,7 +45,7 @@ class SyncTaskHandler extends TaskHandler {
 
     final pairing = PairingInfo(
       host: host,
-      port: prefs.getInt('port') ?? 8080,
+      port: prefs.getInt('port') ?? 8765,
       token: token,
     );
     final dir = await _getDocumentsDirectory();
