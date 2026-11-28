@@ -9,6 +9,9 @@ import '../media/media_observer.dart';
 import '../sync/sync_client.dart';
 import '../sync/upload_worker.dart';
 
+// Sin esta anotación el compilador AOT poda la librería y el isolate de
+// fondo de flutter_foreground_task falla con "Dart_LookupLibrary not found".
+@pragma('vm:entry-point')
 void startCallback() {
   FlutterForegroundTask.setTaskHandler(SyncTaskHandler());
 }
