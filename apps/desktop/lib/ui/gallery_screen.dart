@@ -7,6 +7,7 @@ import '../data/media_repository.dart';
 import 'album_screen.dart';
 import 'pairing_dialog.dart';
 import 'settings_screen.dart';
+import 'system_open.dart';
 import 'thumbnail_cache.dart';
 
 enum _NavSection { all, favorites, album, yearMonth }
@@ -303,23 +304,35 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final path = widget.media.absolutePath(item);
     switch (selected) {
       case 'open':
-        await Process.run('xdg-open', [path]);
+        final ok = await SystemOpen.open(path);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir el archivo.')));
+        }
         break;
       case 'open_with':
-        await Process.run('xdg-open', [File(path).parent.path]); // fallback simple
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usa "Mostrar en carpeta" y elige "Abrir con" desde el gestor de archivos.')));
+        final ok = await SystemOpen.openWith(path);
+        if (!ok) {
+          await SystemOpen.open(File(path).parent.path);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No hay selector "Abrir con" disponible; se abrió la carpeta.')));
+          }
+        }
         break;
       case 'copy_file':
-        await Process.run('bash', ['-lc', 'printf %s "\$1" | xclip -selection clipboard -t text/uri-list', '_', Uri.file(path).toString()]);
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Archivo copiado al portapapeles.')));
+        final ok = await SystemOpen.copyFileUri(path);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Archivo copiado al portapapeles.' : 'No se pudo copiar el archivo (falta wl-copy/xclip).')));
+        }
         break;
       case 'copy_path':
         await Clipboard.setData(ClipboardData(text: path));
         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ruta copiada.')));
         break;
       case 'show_folder':
-        await Process.run('xdg-open', [File(path).parent.path]);
+        final ok = await SystemOpen.open(File(path).parent.path);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo abrir la carpeta.')));
+        }
         break;
       case 'delete':
         final ok = await showDialog<bool>(
