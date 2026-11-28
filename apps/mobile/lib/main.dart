@@ -54,7 +54,6 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
   }
 
   Future<void> _syncNow({bool rescan = false}) async {
-    if (_pairing == null) return;
     final dir = await getApplicationDocumentsDirectory();
     final db = await LocalDb(dir.path).open();
     final syncedStore = SyncedStore(db);
@@ -68,7 +67,9 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     final syncedUris = await syncedStore.allUris();
     final newest = await observer.scan(syncedUris: syncedUris);
     await widget.prefs.setInt('lastSeenMs', newest);
-    await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
+    if (_pairing != null) {
+      await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
+    }
     await db.close();
   }
 

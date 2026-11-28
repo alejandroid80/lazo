@@ -29,7 +29,7 @@ class MediaObserver {
 
   static bool isDefaultCameraAlbum(AssetPathEntity path) {
     final name = path.name.toLowerCase();
-    return path.isAll || name == 'camera' || name == 'dcim' || name.contains('dcim');
+    return name == 'camera' || name == 'dcim' || name.contains('dcim');
   }
 
   Future<List<AssetPathEntity>> _resolvePaths() async {

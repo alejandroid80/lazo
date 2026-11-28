@@ -73,6 +73,7 @@ class _FoldersScreenState extends State<FoldersScreen> {
                             builder: (context, snap) {
                               final count = snap.data;
                               final subtitle = [
+                                if (album.isAll) 'Todas las fotos',
                                 if (MediaObserver.isDefaultCameraAlbum(album)) 'Cámara/DCIM',
                                 if (count != null) '$count elementos',
                               ].join(' · ');

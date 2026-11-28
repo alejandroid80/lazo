@@ -116,10 +116,20 @@ class _StatusScreenState extends State<StatusScreen> {
                 final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
                   builder: (_) => FoldersScreen(store: FolderSelectionStore(widget.prefs)),
                 ));
-                if (changed == true && widget.rescanNow != null) {
-                  await widget.rescanNow!();
+                if (changed == true) {
+                  if (widget.rescanNow != null) {
+                    await widget.rescanNow!();
+                  }
                   await _reload();
                 }
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Reescanear carpetas seleccionadas',
+              onPressed: widget.rescanNow == null ? null : () async {
+                await widget.rescanNow!();
+                await _reload();
               },
             ),
             IconButton(

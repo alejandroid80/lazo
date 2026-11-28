@@ -44,6 +44,7 @@ class SyncTaskHandler extends TaskHandler {
 
   Future<void> _scanAndUpload() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
     final host = prefs.getString('host');
     final token = prefs.getString('token');
     if (host == null || token == null) return;
