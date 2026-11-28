@@ -8,8 +8,17 @@ class FolderSelectionStore {
   /// Null means "not configured yet" (first run) -> default to DCIM.
   List<String>? load() => prefs.getStringList(_key);
 
-  Future<void> save(List<String> ids) async {
-    await prefs.setStringList(_key, ids);
+  Future<bool> save(List<String> ids) async {
+    final previous = load();
+    final next = ids.toSet();
+    final changed =
+        previous == null ||
+        previous.length != next.length ||
+        !previous.toSet().containsAll(next);
+    if (changed) {
+      await prefs.setStringList(_key, next.toList());
+    }
+    return changed;
   }
 
   bool isFirstRun() => !prefs.containsKey(_key);

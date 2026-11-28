@@ -6,14 +6,21 @@ class UploadQueue {
   UploadQueue(this._db);
 
   Future<void> enqueue(PendingUpload item) => _db.insert(
-        'pending_uploads',
-        item.toDb(),
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+    'pending_uploads',
+    item.toDb(),
+    conflictAlgorithm: ConflictAlgorithm.ignore,
+  );
 
   Future<List<PendingUpload>> pending() async {
     final rows = await _db.query('pending_uploads', orderBy: 'created_at ASC');
     return rows.map(PendingUpload.fromDb).toList();
+  }
+
+  Future<int> pendingCount() async {
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS count FROM pending_uploads',
+    );
+    return Sqflite.firstIntValue(rows) ?? 0;
   }
 
   Future<void> update(int id, Map<String, Object?> values) =>

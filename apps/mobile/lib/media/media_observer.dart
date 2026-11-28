@@ -1,6 +1,33 @@
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:photo_manager/photo_manager.dart';
+
 import '../data/upload_queue.dart';
+
+Future<List<AssetPathEntity>> loadMediaPaths() {
+  return PhotoManager.getAssetPathList(type: RequestType.common);
+}
+
+Future<void> forEachAssetPage<T>({
+  required int count,
+  required Future<List<T>> Function(int start, int end) loadPage,
+  required Future<void> Function(T asset) onAsset,
+  int pageSize = 200,
+}) async {
+  if (pageSize <= 0) {
+    throw ArgumentError.value(
+      pageSize,
+      'pageSize',
+      'Must be greater than zero',
+    );
+  }
+  for (var start = 0; start < count; start += pageSize) {
+    final end = start + pageSize < count ? start + pageSize : count;
+    final assets = await loadPage(start, end);
+    for (final asset in assets) {
+      await onAsset(asset);
+    }
+  }
+}
 
 class MediaObserver {
   final UploadQueue queue;
@@ -33,56 +60,65 @@ class MediaObserver {
   }
 
   Future<List<AssetPathEntity>> _resolvePaths() async {
-    final all = await PhotoManager.getAssetPathList(
-      type: RequestType.common,
-      filterOption: FilterOptionGroup(),
-    );
+    final all = await loadMediaPaths();
     final selected = selectedAlbumIds;
     if (selected == null) {
       final defaults = all.where(isDefaultCameraAlbum).toList();
-      return defaults.isEmpty ? all.where((p) => p.isAll).toList() : defaults;
+      final resolved = defaults.isEmpty
+          ? all.where((p) => p.isAll).toList()
+          : defaults;
+      return resolved;
     }
     if (selected.isEmpty) return [];
     final byId = {for (final p in all) p.id: p};
-    return selected.map((id) => byId[id]).whereType<AssetPathEntity>().toList();
+    final resolved = selected
+        .map((id) => byId[id])
+        .whereType<AssetPathEntity>()
+        .toList();
+    return resolved;
   }
 
-  Future<List<String>> resolvePathsForDebug() async {
-    final paths = await _resolvePaths();
-    return paths.map((p) => '${p.name}:${p.id}:${p.isAll}').toList();
-  }
-
-  Future<int> scan({bool canRequestPermission = true, Set<String> syncedUris = const {}}) async {
+  Future<int> scan({
+    bool canRequestPermission = true,
+    Set<String> syncedUris = const {},
+  }) async {
     if (!await _hasAccess(canRequestPermission)) return _lastSeenMs;
 
     final paths = await _resolvePaths();
     var newest = _lastSeenMs;
     for (final path in paths) {
       final count = await path.assetCountAsync;
-      final assets = await path.getAssetListRange(start: 0, end: count);
-      for (final asset in assets) {
-        final ms = (asset.createDateSecond ?? asset.modifiedDateSecond ?? 0) * 1000;
-        if (ms <= _lastSeenMs) continue;
-        final file = await asset.file;
-        if (file == null) continue;
-        final uri = file.uri.toString();
-        if (syncedUris.contains(uri)) {
+      await forEachAssetPage<AssetEntity>(
+        count: count,
+        loadPage: (start, end) =>
+            path.getAssetListRange(start: start, end: end),
+        onAsset: (asset) async {
+          final ms =
+              (asset.createDateSecond ?? asset.modifiedDateSecond ?? 0) * 1000;
+          if (ms <= _lastSeenMs) return;
+          final file = await asset.file;
+          if (file == null) return;
+          final uri = file.uri.toString();
+          if (syncedUris.contains(uri)) {
+            if (ms > newest) newest = ms;
+            return;
+          }
+          final name = asset.title ?? 'IMG_${asset.id}';
+          await queue.enqueue(
+            PendingUpload(
+              sha256: '',
+              localUri: uri,
+              originalName: name,
+              mime: asset.mimeType ?? 'image/jpeg',
+              size: await file.length(),
+              takenAt: ms,
+              createdAt: DateTime.now().millisecondsSinceEpoch,
+              assetId: asset.id,
+            ),
+          );
           if (ms > newest) newest = ms;
-          continue;
-        }
-        final name = asset.title ?? 'IMG_${asset.id}';
-        await queue.enqueue(PendingUpload(
-          sha256: '',
-          localUri: uri,
-          originalName: name,
-          mime: asset.mimeType ?? 'image/jpeg',
-          size: await file.length(),
-          takenAt: ms,
-          createdAt: DateTime.now().millisecondsSinceEpoch,
-          assetId: asset.id,
-        ));
-        if (ms > newest) newest = ms;
-      }
+        },
+      );
     }
     _lastSeenMs = newest;
     return newest;

@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:foto_sync_mobile/data/local_db.dart';
+import 'package:foto_sync_mobile/data/synced_store.dart';
 import 'package:foto_sync_mobile/data/upload_queue.dart';
 import 'package:foto_sync_mobile/ui/status_screen.dart';
 
@@ -16,8 +17,9 @@ void main() {
     databaseFactory = databaseFactoryFfiNoIsolate;
   });
 
-  testWidgets('muestra el estado vacío cuando no hay nada pendiente',
-      (tester) async {
+  testWidgets('muestra el estado vacío cuando no hay nada pendiente', (
+    tester,
+  ) async {
     late Directory dir;
     late Database db;
     late UploadQueue queue;
@@ -28,9 +30,17 @@ void main() {
       dir = await Directory.systemTemp.createTemp('fs_widget2_');
       db = await LocalDb(dir.path).open();
       queue = UploadQueue(db);
-      await tester.pumpWidget(MaterialApp(
-        home: StatusScreen(queue: queue, syncNow: () async {}, onPair: () {}, prefs: prefs),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatusScreen(
+            queue: queue,
+            syncedStore: SyncedStore(db),
+            syncNow: () async {},
+            onPair: () {},
+            prefs: prefs,
+          ),
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
@@ -39,13 +49,14 @@ void main() {
     expect(find.text('Cola (0)'), findsOneWidget);
 
     await tester.runAsync(() async {
+      await queue.clear();
+      expect(await queue.pending(), isEmpty);
       await db.close();
       await dir.delete(recursive: true);
     });
   });
 
-  testWidgets('lista la cola y recarga al pulsar sincronizar',
-      (tester) async {
+  testWidgets('lista la cola y recarga al pulsar sincronizar', (tester) async {
     late Directory dir;
     late Database db;
     late UploadQueue queue;
@@ -58,23 +69,28 @@ void main() {
       dir = await Directory.systemTemp.createTemp('fs_widget_');
       db = await LocalDb(dir.path).open();
       queue = UploadQueue(db);
-      await queue.enqueue(PendingUpload(
-        sha256: 'a',
-        localUri: 'file:///tmp/a.jpg',
-        originalName: 'a.jpg',
-        mime: 'image/jpeg',
-        size: 1,
-        takenAt: 1,
-        createdAt: DateTime.now().millisecondsSinceEpoch,
-      ));
-      await tester.pumpWidget(MaterialApp(
-        home: StatusScreen(
-          queue: queue,
-          syncNow: () async => syncs++,
-          onPair: () {},
-          prefs: prefs,
+      await queue.enqueue(
+        PendingUpload(
+          sha256: 'a',
+          localUri: 'file:///tmp/a.jpg',
+          originalName: 'a.jpg',
+          mime: 'image/jpeg',
+          size: 1,
+          takenAt: 1,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
         ),
-      ));
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatusScreen(
+            queue: queue,
+            syncedStore: SyncedStore(db),
+            syncNow: () async => syncs++,
+            onPair: () {},
+            prefs: prefs,
+          ),
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
@@ -83,12 +99,166 @@ void main() {
     expect(find.text('queued'), findsOneWidget);
 
     await tester.tap(find.byType(FloatingActionButton));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
 
     expect(syncs, 1);
 
     await tester.runAsync(() async {
+      await db.close();
+      await dir.delete(recursive: true);
+    });
+  });
+
+  testWidgets(
+    'el pellizco redimensiona miniaturas y un dedo desplaza la rejilla',
+    (tester) async {
+      late Directory dir;
+      late Database db;
+      late UploadQueue queue;
+      late SharedPreferences prefs;
+
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+        dir = await Directory.systemTemp.createTemp('fs_widget_pinch_');
+        db = await LocalDb(dir.path).open();
+        queue = UploadQueue(db);
+        for (var i = 0; i < 24; i++) {
+          await queue.enqueue(
+            PendingUpload(
+              sha256: 'hash-$i',
+              localUri: 'file:///tmp/photo-$i.jpg',
+              originalName: 'photo-$i.jpg',
+              mime: 'image/jpeg',
+              size: 1,
+              takenAt: 1,
+              createdAt: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        }
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StatusScreen(
+              queue: queue,
+              syncedStore: SyncedStore(db),
+              syncNow: () async {},
+              onPair: () {},
+              prefs: prefs,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      double tileExtent() =>
+          (tester.widget<GridView>(find.byType(GridView)).gridDelegate
+                  as SliverGridDelegateWithMaxCrossAxisExtent)
+              .maxCrossAxisExtent;
+
+      expect(tileExtent(), 128);
+
+      final firstFinger = await tester.startGesture(
+        const Offset(300, 250),
+        pointer: 1,
+      );
+      final secondFinger = await tester.startGesture(
+        const Offset(400, 250),
+        pointer: 2,
+      );
+      await tester.pump();
+      await firstFinger.moveTo(const Offset(270, 250));
+      await secondFinger.moveTo(const Offset(430, 250));
+      await tester.pump();
+
+      expect(tileExtent(), greaterThan(128));
+
+      await firstFinger.up();
+      await secondFinger.up();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      expect(prefs.getDouble('thumbExtent'), greaterThan(128));
+
+      final scrollable = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(GridView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.drag(find.byType(GridView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+    },
+  );
+
+  testWidgets('actualiza el contador cuando el servicio cambia la cola', (
+    tester,
+  ) async {
+    late Directory dir;
+    late Database db;
+    late Database backgroundDb;
+    late UploadQueue queue;
+
+    await tester.runAsync(() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      dir = await Directory.systemTemp.createTemp('fs_widget_refresh_');
+      db = await LocalDb(dir.path).open();
+      backgroundDb = await LocalDb(dir.path).open(singleInstance: false);
+      queue = UploadQueue(db);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StatusScreen(
+            queue: queue,
+            syncedStore: SyncedStore(db),
+            syncNow: () async {},
+            onPair: () {},
+            prefs: prefs,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    expect(find.text('Cola (0)'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await UploadQueue(backgroundDb).enqueue(
+        PendingUpload(
+          sha256: 'background',
+          localUri: 'file:///tmp/background.jpg',
+          originalName: 'background.jpg',
+          mime: 'image/jpeg',
+          size: 1,
+          takenAt: 1,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+    });
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 2, milliseconds: 100)),
+    );
+    await tester.pump();
+
+    expect(find.text('Cola (1)'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await backgroundDb.close();
       await db.close();
       await dir.delete(recursive: true);
     });

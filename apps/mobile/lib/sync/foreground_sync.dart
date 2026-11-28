@@ -1,8 +1,10 @@
 import 'dart:io' show Directory;
+
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/local_db.dart';
 import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
@@ -25,7 +27,8 @@ Future<Directory> _getDocumentsDirectory() async {
 
 class SyncTaskHandler extends TaskHandler {
   @override
-  Future<void> onStart(DateTime timestamp, TaskStarter starter) async => _scanAndUpload();
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async =>
+      _scanAndUpload();
 
   @override
   Future<void> onRepeatEvent(DateTime timestamp) async => _scanAndUpload();
@@ -55,16 +58,24 @@ class SyncTaskHandler extends TaskHandler {
       token: token,
     );
     final dir = await _getDocumentsDirectory();
-    final db = await LocalDb(dir.path).open();
+    // Keep the worker's closable handle separate from the UI isolate's connection.
+    final db = await LocalDb(dir.path).open(singleInstance: false);
     final queue = UploadQueue(db);
     final lastSeen = prefs.getInt('lastSeenMs') ?? 0;
     final selected = FolderSelectionStore(prefs).load();
     final observer = MediaObserver(queue, lastSeen, selectedAlbumIds: selected);
     final syncedUris = await SyncedStore(db).allUris();
     // Sin Activity en este isolate: solo leer, nunca pedir permisos.
-    final newest = await observer.scan(canRequestPermission: false, syncedUris: syncedUris);
+    final newest = await observer.scan(
+      canRequestPermission: false,
+      syncedUris: syncedUris,
+    );
     await prefs.setInt('lastSeenMs', newest);
-    await UploadWorker(queue, SyncClient(pairing), synced: SyncedStore(db)).runOnce();
+    await UploadWorker(
+      queue,
+      SyncClient(pairing),
+      synced: SyncedStore(db),
+    ).runOnce();
     await db.close();
   }
 }

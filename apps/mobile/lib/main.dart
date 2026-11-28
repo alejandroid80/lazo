@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
@@ -22,6 +21,7 @@ Future<void> main() async {
   if (dir == null) return;
   final db = await LocalDb(dir.path).open();
   final queue = UploadQueue(db);
+  final syncedStore = SyncedStore(db);
   final prefs = await SharedPreferences.getInstance();
 
   PairingInfo? pairing;
@@ -31,14 +31,20 @@ Future<void> main() async {
     pairing = PairingInfo(host: host, port: prefs.getInt('port') ?? 8765, token: token);
   }
 
-  runApp(FotoSyncApp(queue: queue, pairing: pairing, prefs: prefs));
+  runApp(FotoSyncApp(
+    queue: queue,
+    syncedStore: syncedStore,
+    pairing: pairing,
+    prefs: prefs,
+  ));
 }
 
 class FotoSyncApp extends StatefulWidget {
   final UploadQueue queue;
+  final SyncedStore syncedStore;
   final PairingInfo? pairing;
   final SharedPreferences prefs;
-  const FotoSyncApp({super.key, required this.queue, required this.pairing, required this.prefs});
+  const FotoSyncApp({super.key, required this.queue, required this.syncedStore, required this.pairing, required this.prefs});
 
   @override
   State<FotoSyncApp> createState() => _FotoSyncAppState();
@@ -56,39 +62,31 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
 
   Future<String> _syncNow({bool rescan = false}) async {
     await widget.prefs.reload();
+    final syncedStore = widget.syncedStore;
     if (rescan) {
       await FlutterForegroundTask.stopService();
-      for (var i = 0; i < 20; i++) {
-        final running = await FlutterForegroundTask.isRunningService;
-        if (!running) break;
+      var serviceRunning = await FlutterForegroundTask.isRunningService;
+      for (var i = 0; i < 20 && serviceRunning; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
+        serviceRunning = await FlutterForegroundTask.isRunningService;
       }
       await widget.queue.clear();
       await widget.prefs.remove('lastSeenMs');
     }
-    final dir = await getApplicationDocumentsDirectory();
-    final db = await LocalDb(dir.path).open();
-    final syncedStore = SyncedStore(db);
     final selected = FolderSelectionStore(widget.prefs).load();
     final lastSeen = rescan ? 0 : (widget.prefs.getInt('lastSeenMs') ?? 0);
     final observer = MediaObserver(widget.queue, lastSeen, selectedAlbumIds: selected);
-    final debugPaths = await observer.resolvePathsForDebug();
     final syncedUris = await syncedStore.allUris();
     final newest = await observer.scan(syncedUris: syncedUris);
     await widget.prefs.setInt('lastSeenMs', newest);
-    if (_pairing != null) {
+    if (_pairing != null && !rescan) {
       await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
     }
     final pending = await widget.queue.pending();
-    await db.close();
     if (rescan && _pairing != null) {
       await startSyncService();
     }
-    final sel = selected == null ? 'null' : selected.join('|');
-    final names = debugPaths.map((p) => p.split(':').first).join(',');
-    final msg = 'cola=${pending.length} sel=$sel paths=$names';
-    debugPrint('FOTOSYNC_RESYNC $msg');
-    return msg;
+    return 'cola=${pending.length}';
   }
 
   @override
@@ -99,6 +97,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
             ? PairingScreen(onPaired: _onPaired)
             : StatusScreen(
                 queue: widget.queue,
+                syncedStore: widget.syncedStore,
                 syncNow: () => _syncNow(),
                 rescanNow: () => _syncNow(rescan: true),
                 prefs: widget.prefs,
