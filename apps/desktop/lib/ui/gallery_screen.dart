@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import '../data/album_repository.dart';
 import '../data/media_repository.dart';
@@ -7,6 +8,8 @@ import 'album_screen.dart';
 import 'pairing_dialog.dart';
 import 'settings_screen.dart';
 import 'thumbnail_cache.dart';
+
+enum _NavSection { all, favorites, album, yearMonth }
 
 class GalleryScreen extends StatefulWidget {
   final MediaRepository media;
@@ -31,14 +34,17 @@ class GalleryScreen extends StatefulWidget {
 
 class _GalleryScreenState extends State<GalleryScreen> {
   String _query = '';
-  bool _onlyFavorites = false;
+  String _orderBy = 'taken_desc';
+  _NavSection _section = _NavSection.all;
   int? _albumId;
+  String? _yearMonth;
   bool _loading = true;
   List<MediaItem> _items = [];
   List<Album> _albums = [];
+  List<String> _yearMonths = [];
   final _searchController = TextEditingController();
 
-  bool get _filtered => _query.isNotEmpty || _onlyFavorites || _albumId != null;
+  bool get _filtered => _query.isNotEmpty || _section != _NavSection.all;
 
   @override
   void initState() {
@@ -53,15 +59,28 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }
 
   Future<void> _reload() async {
-    final items = await widget.media.list(query: _query.isEmpty ? null : _query, favorite: _onlyFavorites ? true : null, albumId: _albumId);
+    final items = await widget.media.list(
+      query: _query.isEmpty ? null : _query,
+      favorite: _section == _NavSection.favorites ? true : null,
+      albumId: _section == _NavSection.album ? _albumId : null,
+      yearMonth: _section == _NavSection.yearMonth ? _yearMonth : null,
+      orderBy: _orderBy,
+    );
     final albums = await widget.albums.list();
+    final yms = await widget.media.listYearMonths();
     if (!mounted) return;
     setState(() {
       _items = items;
       _albums = albums;
+      _yearMonths = yms;
       _loading = false;
     });
   }
+
+  void _selectAll() { setState(() { _section = _NavSection.all; _albumId = null; _yearMonth = null; }); _reload(); }
+  void _selectFavorites() { setState(() { _section = _NavSection.favorites; _albumId = null; _yearMonth = null; }); _reload(); }
+  void _selectAlbum(int id) { setState(() { _section = _NavSection.album; _albumId = id; _yearMonth = null; }); _reload(); }
+  void _selectYearMonth(String ym) { setState(() { _section = _NavSection.yearMonth; _yearMonth = ym; _albumId = null; }); _reload(); }
 
   @override
   Widget build(BuildContext context) {
@@ -70,14 +89,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
         title: const Text('FotoSync'),
         actions: [
           IconButton(
-            icon: Icon(_onlyFavorites ? Icons.star : Icons.star_border),
-            onPressed: () {
-              setState(() => _onlyFavorites = !_onlyFavorites);
-              _reload();
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.album),
+            tooltip: 'Gestionar álbumes',
             onPressed: () async {
               await Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => AlbumScreen(albums: widget.albums, media: widget.media, cache: widget.cache),
@@ -98,185 +111,345 @@ class _GalleryScreenState extends State<GalleryScreen> {
               icon: const Icon(Icons.settings),
               tooltip: 'Ajustes',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SettingsScreen(
-                  currentPath: widget.libraryPath!,
-                  onSave: widget.onChangeLibrary!,
-                ),
+                builder: (_) => SettingsScreen(currentPath: widget.libraryPath!, onSave: widget.onChangeLibrary!),
               )),
             ),
         ],
       ),
-      body: Column(
+      body: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                labelText: 'Buscar por nombre',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                helperText: widget.libraryPath == null ? null : 'Biblioteca: ${widget.libraryPath}',
-              ),
-              onChanged: (value) {
-                _query = value;
-                _reload();
-              },
-            ),
+          SizedBox(width: 260, child: _buildSidebar(context)),
+          const VerticalDivider(width: 1),
+          Expanded(child: _buildMain(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSidebar(BuildContext context) {
+    final yearGroups = <String, List<String>>{};
+    for (final ym in _yearMonths) {
+      final year = ym.split('-').first;
+      yearGroups.putIfAbsent(year, () => []).add(ym);
+    }
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: ListView(
+        children: [
+          const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Biblioteca', style: TextStyle(fontWeight: FontWeight.w600))),
+          _navTile(Icons.photo_library_outlined, 'Todas las fotos', _section == _NavSection.all, _selectAll),
+          _navTile(Icons.star_outline, 'Favoritas', _section == _NavSection.favorites, _selectFavorites),
+          const Divider(),
+          ExpansionTile(
+            leading: const Icon(Icons.collections_bookmark_outlined),
+            title: const Text('Álbumes'),
+            initiallyExpanded: true,
+            children: _albums.isEmpty
+                ? [const ListTile(dense: true, title: Text('Sin álbumes', style: TextStyle(color: Colors.grey)))]
+                : _albums.map((a) => _navTile(Icons.photo_album_outlined, a.name, _section == _NavSection.album && _albumId == a.id, () => _selectAlbum(a.id!), indent: 16)).toList(),
           ),
-          if (_albums.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _albums.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return FilterChip(
-                      label: const Text('Todas'),
-                      selected: _albumId == null,
-                      onSelected: (_) {
-                        setState(() => _albumId = null);
-                        _reload();
-                      },
-                    );
-                  }
-                  final album = _albums[index - 1];
-                  return FilterChip(
-                    label: Text(album.name),
-                    selected: _albumId == album.id,
-                    onSelected: (_) {
-                      setState(() => _albumId = album.id);
-                      _reload();
-                    },
-                  );
-                },
-              ),
-            ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _items.isEmpty
-                    ? _buildEmptyState()
-                    : GridView.builder(
-                        padding: const EdgeInsets.all(12),
-                        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 200,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                        ),
-                        itemCount: _items.length,
-                        itemBuilder: (context, index) {
-                          final item = _items[index];
-                          return FutureBuilder<File>(
-                            future: widget.cache.get(item, widget.media.absolutePath(item)),
-                            builder: (context, snapshot) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: snapshot.hasData
-                                        ? ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: Image.file(
-                                              snapshot.data!,
-                                              fit: BoxFit.cover,
-                                              width: double.infinity,
-                                              height: double.infinity,
-                                              errorBuilder: (_, __, ___) => Container(
-                                                color: Colors.grey.shade300,
-                                                alignment: Alignment.center,
-                                                child: const Icon(Icons.broken_image_outlined),
-                                              ),
-                                            ),
-                                          )
-                                        : snapshot.hasError
-                                            ? Container(
-                                                color: Colors.grey.shade300,
-                                                alignment: Alignment.center,
-                                                child: const Icon(Icons.broken_image_outlined),
-                                              )
-                                            : const Center(child: CircularProgressIndicator()),
-                                  ),
-                                  Row(
-                                    children: [
-                                      Expanded(child: Text(item.originalName, overflow: TextOverflow.ellipsis)),
-                                      IconButton(
-                                        icon: Icon(item.favorite ? Icons.star : Icons.star_border),
-                                        onPressed: () async {
-                                          await widget.media.setFavorite(item.id!, !item.favorite);
-                                          _reload();
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              );
-                            },
-                          );
-                        },
-                      ),
+          ExpansionTile(
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: const Text('Por fecha'),
+            initiallyExpanded: false,
+            children: yearGroups.entries.map((e) {
+              return ExpansionTile(
+                tilePadding: const EdgeInsets.only(left: 32, right: 16),
+                title: Text(e.key),
+                children: e.value.map((ym) {
+                  final parts = ym.split('-');
+                  final label = parts.length == 2 ? '${parts[1]}/${parts[0]}' : ym;
+                  return _navTile(Icons.date_range_outlined, label, _section == _NavSection.yearMonth && _yearMonth == ym, () => _selectYearMonth(ym), indent: 32);
+                }).toList(),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
 
+  Widget _navTile(IconData icon, String label, bool selected, VoidCallback onTap, {double indent = 0}) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.only(left: 16 + indent, right: 16),
+      leading: Icon(icon, size: 20),
+      title: Text(label, overflow: TextOverflow.ellipsis),
+      selected: selected,
+      onTap: onTap,
+    );
+  }
+
+  Widget _buildMain(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    labelText: 'Buscar por nombre',
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
+                    helperText: widget.libraryPath == null ? null : 'Biblioteca: ${widget.libraryPath}',
+                  ),
+                  onChanged: (value) { _query = value; _reload(); },
+                ),
+              ),
+              const SizedBox(width: 12),
+              DropdownButton<String>(
+                value: _orderBy,
+                onChanged: (v) { if (v == null) return; setState(() => _orderBy = v); _reload(); },
+                items: const [
+                  DropdownMenuItem(value: 'taken_desc', child: Text('Fecha ↓')),
+                  DropdownMenuItem(value: 'taken_asc', child: Text('Fecha ↑')),
+                  DropdownMenuItem(value: 'name_asc', child: Text('Nombre A-Z')),
+                  DropdownMenuItem(value: 'name_desc', child: Text('Nombre Z-A')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _items.isEmpty
+                  ? _buildEmptyState()
+                  : GridView.builder(
+                      padding: const EdgeInsets.all(12),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 200, mainAxisSpacing: 12, crossAxisSpacing: 12,
+                      ),
+                      itemCount: _items.length,
+                      itemBuilder: (context, index) => _buildTile(context, index),
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTile(BuildContext context, int index) {
+    final item = _items[index];
+    return GestureDetector(
+      onSecondaryTapDown: (details) => _showContextMenu(context, item, details.globalPosition),
+      onTap: () => _openViewer(index),
+      child: FutureBuilder<File>(
+        future: widget.cache.get(item, widget.media.absolutePath(item)),
+        builder: (context, snapshot) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: snapshot.hasData
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.file(
+                          snapshot.data!, fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+                          errorBuilder: (_, _, _) => Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined)),
+                        ),
+                      )
+                    : snapshot.hasError
+                        ? Container(color: Colors.grey.shade300, alignment: Alignment.center, child: const Icon(Icons.broken_image_outlined))
+                        : const Center(child: CircularProgressIndicator()),
+              ),
+              Row(
+                children: [
+                  Expanded(child: Text(item.originalName, overflow: TextOverflow.ellipsis)),
+                  IconButton(
+                    icon: Icon(item.favorite ? Icons.star : Icons.star_border),
+                    tooltip: item.favorite ? 'Quitar de favoritos' : 'Marcar favorito',
+                    onPressed: () async { await widget.media.setFavorite(item.id!, !item.favorite); _reload(); },
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openViewer(int index) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => _PhotoViewerScreen(
+        items: List<MediaItem>.from(_items),
+        initialIndex: index,
+        media: widget.media,
+        cache: widget.cache,
+      ),
+    ));
+    _reload();
+  }
+
+  Future<void> _showContextMenu(BuildContext context, MediaItem item, Offset position) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(position & const Size(40, 40), Offset.zero & overlay.size),
+      items: const [
+        PopupMenuItem(value: 'open', child: Text('Abrir')),
+        PopupMenuItem(value: 'open_with', child: Text('Abrir con…')),
+        PopupMenuItem(value: 'copy_file', child: Text('Copiar archivo')),
+        PopupMenuItem(value: 'copy_path', child: Text('Copiar ruta')),
+        PopupMenuItem(value: 'show_folder', child: Text('Mostrar en carpeta')),
+        PopupMenuDivider(),
+        PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+      ],
+    );
+    if (selected == null) return;
+    final path = widget.media.absolutePath(item);
+    switch (selected) {
+      case 'open':
+        await Process.run('xdg-open', [path]);
+        break;
+      case 'open_with':
+        await Process.run('xdg-open', [File(path).parent.path]); // fallback simple
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usa "Mostrar en carpeta" y elige "Abrir con" desde el gestor de archivos.')));
+        break;
+      case 'copy_file':
+        await Process.run('bash', ['-lc', 'printf %s "\$1" | xclip -selection clipboard -t text/uri-list', '_', Uri.file(path).toString()]);
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Archivo copiado al portapapeles.')));
+        break;
+      case 'copy_path':
+        await Clipboard.setData(ClipboardData(text: path));
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ruta copiada.')));
+        break;
+      case 'show_folder':
+        await Process.run('xdg-open', [File(path).parent.path]);
+        break;
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Eliminar foto'),
+            content: Text('¿Eliminar "${item.originalName}" de la biblioteca? Esta acción borra el archivo.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Eliminar')),
+            ],
+          ),
+        );
+        if (ok == true) {
+          await widget.media.deleteMedia(item);
+          _reload();
+        }
+        break;
+    }
+  }
+
   Widget _buildEmptyState() {
     if (_filtered) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.search_off, size: 56, color: Colors.grey),
-            const SizedBox(height: 12),
-            const Text('No hay fotos que coincidan con este filtro'),
-            const SizedBox(height: 16),
-            FilledButton.tonal(
-              onPressed: () {
-                setState(() {
-                  _query = '';
-                  _onlyFavorites = false;
-                  _albumId = null;
-                  _searchController.clear();
-                });
-                _reload();
-              },
-              child: const Text('Quitar filtros'),
-            ),
-          ],
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.search_off, size: 56, color: Colors.grey),
+          const SizedBox(height: 12),
+          const Text('No hay fotos que coincidan con este filtro'),
+          const SizedBox(height: 16),
+          FilledButton.tonal(onPressed: () { _searchController.clear(); _query = ''; _selectAll(); }, child: const Text('Quitar filtros')),
+        ]),
       );
     }
-
     final canPair = widget.pairing != null;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.photo_library_outlined, size: 72, color: Colors.grey.shade400),
+          const SizedBox(height: 16),
+          const Text('Tu biblioteca está vacía', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          const Text('Empareja el móvil para que suba sus fotos y vídeos por WiFi. Se guardarán aquí, organizadas por fecha.', textAlign: TextAlign.center),
+          const SizedBox(height: 24),
+          if (canPair)
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PairingDialog(info: widget.pairing!))),
+              icon: const Icon(Icons.qr_code),
+              label: const Text('Emparejar móvil'),
+            )
+          else
+            const Text('No se pudo detectar la IP de la red local.', textAlign: TextAlign.center),
+        ]),
+      ),
+    );
+  }
+}
+
+class _PhotoViewerScreen extends StatefulWidget {
+  final List<MediaItem> items;
+  final int initialIndex;
+  final MediaRepository media;
+  final ThumbnailCache cache;
+  const _PhotoViewerScreen({required this.items, required this.initialIndex, required this.media, required this.cache});
+
+  @override
+  State<_PhotoViewerScreen> createState() => _PhotoViewerScreenState();
+}
+
+class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
+  late int _index;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, widget.items.length - 1);
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _prev() { if (_index > 0) setState(() => _index--); }
+  void _next() { if (_index < widget.items.length - 1) setState(() => _index++); }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.items[_index];
+    final path = widget.media.absolutePath(item);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text('${item.originalName}  (${_index + 1}/${widget.items.length})'),
+      ),
+      body: KeyboardListener(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: (event) {
+          if (event is! KeyDownEvent) return;
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft) _prev();
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight) _next();
+          if (event.logicalKey == LogicalKeyboardKey.escape) Navigator.of(context).pop();
+        },
+        child: Stack(
           children: [
-            Icon(Icons.photo_library_outlined, size: 72, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
-            const Text('Tu biblioteca está vacía', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            const Text(
-              'Empareja el móvil para que suba sus fotos y vídeos por WiFi. '
-              'Se guardarán aquí, organizadas por fecha.',
-              textAlign: TextAlign.center,
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 1,
+                maxScale: 5,
+                child: Image.file(
+                  File(path),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white, size: 64)),
+                ),
+              ),
             ),
-            const SizedBox(height: 24),
-            if (canPair)
-              FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => PairingDialog(info: widget.pairing!),
-                )),
-                icon: const Icon(Icons.qr_code),
-                label: const Text('Emparejar móvil'),
-              )
-            else
-              const Text('No se pudo detectar la IP de la red local.', textAlign: TextAlign.center),
+            if (_index > 0)
+              Positioned(left: 16, top: 0, bottom: 0, child: Center(
+                child: IconButton.filledTonal(onPressed: _prev, icon: const Icon(Icons.chevron_left, size: 32)),
+              )),
+            if (_index < widget.items.length - 1)
+              Positioned(right: 16, top: 0, bottom: 0, child: Center(
+                child: IconButton.filledTonal(onPressed: _next, icon: const Icon(Icons.chevron_right, size: 32)),
+              )),
           ],
         ),
       ),

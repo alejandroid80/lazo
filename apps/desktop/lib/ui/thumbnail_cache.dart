@@ -1,6 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 
 import 'package:foto_sync_core/foto_sync_core.dart';
