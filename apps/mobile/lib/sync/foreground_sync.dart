@@ -98,7 +98,7 @@ Future<void> initForegroundTask() async {
 
 Future<void> startSyncService() async {
   await FlutterForegroundTask.startService(
-    notificationTitle: 'FotoSync',
+    notificationTitle: 'Lazo',
     notificationText: 'Sincronizando fotos y vídeos',
     callback: startCallback,
   );

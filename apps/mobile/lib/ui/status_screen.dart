@@ -180,7 +180,12 @@ class _StatusScreenState extends State<StatusScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('FotoSync'),
+          title: Image.asset(
+            'packages/foto_sync_core/assets/lazo.webp',
+            height: 44,
+            fit: BoxFit.contain,
+            semanticLabel: 'Lazo, sincronización local de fotos',
+          ),
           actions: [
             IconButton(
               icon: const Icon(Icons.bug_report_outlined),

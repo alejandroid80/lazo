@@ -13,7 +13,7 @@ phone to their own computer.
 
 ## Product Purpose
 
-FotoSync transfers selected photos and videos from an Android phone to a
+Lazo transfers selected photos and videos from an Android phone to a
 desktop companion over the same local network. Success means the selected
 media is available on the paired computer without relying on a cloud service,
 while the originals remain on the phone unless the user explicitly deletes
@@ -21,7 +21,7 @@ them.
 
 ## Positioning
 
-FotoSync pairs the phone and computer by QR code, then transfers selected
+Lazo pairs the phone and computer by QR code, then transfers selected
 media directly over the local network without a cloud intermediary.
 
 ## Operating Context
@@ -43,7 +43,7 @@ Both devices need to be reachable on the same local network during transfer.
 - The mobile app tracks pending and synchronized items in a queue.
 - The desktop companion receives the selected media over the local network.
 - Pairing uses a QR code containing the desktop connection details.
-- FotoSync does not use a cloud service for this transfer.
+- Lazo does not use a cloud service for this transfer.
 - Synchronization does not automatically delete the phone's originals.
 - Deletion is a separate user action and remains subject to Android's media
   permissions.
@@ -53,7 +53,7 @@ Both devices need to be reachable on the same local network during transfer.
 
 ## Brand Commitments
 
-The product name is FotoSync.
+The product name is Lazo.
 
 ## Evidence on Hand
 

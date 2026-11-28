@@ -129,7 +129,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FotoSync',
+      title: 'Lazo',
       theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
       home: _buildHome(),
     );
@@ -147,7 +147,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('No se pudo iniciar FotoSync', style: Theme.of(context).textTheme.titleLarge),
+                Text('No se pudo iniciar Lazo', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 12),
                 Text(_error!, textAlign: TextAlign.center),
                 const SizedBox(height: 16),

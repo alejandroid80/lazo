@@ -1,17 +1,19 @@
-# foto_sync_mobile
+# Lazo para Android
 
-A new Flutter project.
+La app móvil empareja con Lazo desktop mediante QR, permite escoger los álbumes
+de fotos y vídeos y mantiene una cola de transferencia. La sincronización no
+borra los originales; el borrado de medios sincronizados requiere una acción
+manual.
 
-## Getting Started
+## Desarrollo
 
-This project is a starting point for a Flutter application.
+Requiere Flutter, Dart, Android SDK y un dispositivo o emulador Android.
 
-A few resources to get you started if this is your first Flutter project:
+```sh
+flutter pub get
+flutter test
+flutter run -d <dispositivo-android>
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+El móvil y el ordenador deben estar en la misma red local. Inicia Lazo desktop
+y escanea su QR desde la pantalla de emparejamiento.

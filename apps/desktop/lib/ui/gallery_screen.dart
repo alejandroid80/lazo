@@ -136,7 +136,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: _selectionMode ? IconButton(icon: const Icon(Icons.close), onPressed: _clearSelection, tooltip: 'Cancelar selección') : null,
-        title: Text(_selectionMode ? '${_selectedIds.length} seleccionada(s)' : 'FotoSync'),
+        title: _selectionMode
+            ? Text('${_selectedIds.length} seleccionada(s)')
+            : Image.asset(
+                'packages/foto_sync_core/assets/lazo.webp',
+                height: 48,
+                fit: BoxFit.contain,
+                semanticLabel: 'Lazo, sincronización local de fotos',
+              ),
         actions: _selectionMode
             ? [
                 IconButton(icon: const Icon(Icons.select_all), tooltip: 'Seleccionar todo', onPressed: () => setState(() => _selectedIds.addAll(_items.map((e) => e.id).whereType<int>()))),

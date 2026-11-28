@@ -1,17 +1,18 @@
-# foto_sync_desktop
+# Lazo para escritorio
 
-A new Flutter project.
+Lazo desktop recibe fotos y vídeos de la app Android por la red local. Incluye
+la biblioteca de medios, álbumes, favoritos, búsqueda y la pantalla que
+empareja el móvil mediante QR.
 
-## Getting Started
+La aplicación de escritorio está configurada para Linux. Requiere
+Flutter, Dart y las dependencias de escritorio de Flutter para Linux.
 
-This project is a starting point for a Flutter application.
+```sh
+flutter pub get
+flutter test
+flutter run -d linux
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Mantén el ordenador y el móvil en la misma red local durante la transferencia.
+El protocolo actual usa HTTP sin TLS, así que debe utilizarse en una red de
+confianza.
