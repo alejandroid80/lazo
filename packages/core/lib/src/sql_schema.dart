@@ -71,6 +71,17 @@ const List<String> desktopSchema = [
   'CREATE INDEX IF NOT EXISTS idx_album_media_media ON album_media(media_id)',
 ];
 
+const String createSyncedTable = """
+CREATE TABLE IF NOT EXISTS synced_media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  local_uri TEXT NOT NULL UNIQUE,
+  sha256 TEXT NOT NULL,
+  original_name TEXT NOT NULL DEFAULT '',
+  synced_at INTEGER NOT NULL
+)""";
+
 const List<String> mobileSchema = [
   createPendingUploadsTable,
+  createSyncedTable,
+  'CREATE INDEX IF NOT EXISTS idx_synced_media_sha256 ON synced_media(sha256)',
 ];

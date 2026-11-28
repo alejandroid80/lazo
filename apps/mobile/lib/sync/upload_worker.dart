@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:foto_sync_mobile/sync/sync_client.dart';
+import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 
@@ -9,7 +10,8 @@ class UploadWorker {
 
   final UploadQueue queue;
   final SyncClient client;
-  UploadWorker(this.queue, this.client);
+  final SyncedStore? synced;
+  UploadWorker(this.queue, this.client, {this.synced});
 
   Future<void> runOnce() async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -43,6 +45,7 @@ class UploadWorker {
         takenAt: item.takenAt,
       ));
       if (check.status == CheckStatus.exists) {
+        await synced?.markSynced(item.localUri, sha, originalName: item.originalName);
         await queue.remove(id);
         return;
       }
@@ -59,6 +62,7 @@ class UploadWorker {
         await queue.update(id, {'next_chunk': index});
       }
       await client.complete(uploadId);
+      await synced?.markSynced(item.localUri, sha, originalName: item.originalName);
       await queue.remove(id);
     } catch (error) {
       await _fail(id, item, error.toString());

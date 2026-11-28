@@ -4,6 +4,7 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/local_db.dart';
+import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
 import '../media/media_observer.dart';
@@ -61,7 +62,7 @@ class SyncTaskHandler extends TaskHandler {
     // Sin Activity en este isolate: solo leer, nunca pedir permisos.
     final newest = await observer.scan(canRequestPermission: false);
     await prefs.setInt('lastSeenMs', newest);
-    await UploadWorker(queue, SyncClient(pairing)).runOnce();
+    await UploadWorker(queue, SyncClient(pairing), synced: SyncedStore(db)).runOnce();
     await db.close();
   }
 }

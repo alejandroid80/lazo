@@ -9,10 +9,16 @@ class LocalDb {
   Future<Database> open() async {
     return openDatabase(
       p.join(path, 'fotosync_queue.sqlite'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         for (final sql in mobileSchema) {
           await db.execute(sql);
+        }
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(createSyncedTable);
+          await db.execute('CREATE INDEX IF NOT EXISTS idx_synced_media_sha256 ON synced_media(sha256)');
         }
       },
     );

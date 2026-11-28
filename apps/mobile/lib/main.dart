@@ -4,6 +4,7 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/local_db.dart';
+import 'data/synced_store.dart';
 import 'data/upload_queue.dart';
 import 'media/folder_selection.dart';
 import 'media/media_observer.dart';
@@ -58,7 +59,10 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     final observer = MediaObserver(widget.queue, widget.prefs.getInt('lastSeenMs') ?? 0, selectedAlbumIds: selected);
     final newest = await observer.scan();
     await widget.prefs.setInt('lastSeenMs', newest);
-    await UploadWorker(widget.queue, SyncClient(_pairing!)).runOnce();
+    final dir = await getApplicationDocumentsDirectory();
+    final db = await LocalDb(dir.path).open();
+    await UploadWorker(widget.queue, SyncClient(_pairing!), synced: SyncedStore(db)).runOnce();
+    await db.close();
   }
 
   @override

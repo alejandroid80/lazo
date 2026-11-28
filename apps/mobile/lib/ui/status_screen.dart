@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/local_db.dart';
+import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
 import 'folders_screen.dart';
@@ -18,6 +21,7 @@ class StatusScreen extends StatefulWidget {
 
 class _StatusScreenState extends State<StatusScreen> {
   List<PendingUpload> _items = [];
+  Set<String> _syncedUris = {};
 
   @override
   void initState() {
@@ -27,8 +31,24 @@ class _StatusScreenState extends State<StatusScreen> {
 
   Future<void> _reload() async {
     final items = await widget.queue.pending();
+    final synced = await _openSyncedUris();
     if (!mounted) return;
-    setState(() => _items = items);
+    setState(() {
+      _items = items;
+      _syncedUris = synced;
+    });
+  }
+
+  Future<Set<String>> _openSyncedUris() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final db = await LocalDb(dir.path).open();
+      final uris = await SyncedStore(db).allUris();
+      await db.close();
+      return uris;
+    } catch (_) {
+      return {};
+    }
   }
 
   @override
@@ -62,7 +82,13 @@ class _StatusScreenState extends State<StatusScreen> {
               itemCount: _items.length,
               itemBuilder: (context, index) {
                 final item = _items[index];
+                final synced = _syncedUris.contains(item.localUri);
                 return ListTile(
+                  leading: Icon(
+                    synced ? Icons.cloud_done : Icons.cloud_off,
+                    color: synced ? Colors.green : Colors.grey,
+                    semanticLabel: synced ? 'Sincronizada' : 'No sincronizada',
+                  ),
                   title: Text(item.originalName),
                   subtitle: Text('${item.status}${item.lastError == null ? '' : ' · ${item.lastError}'}'),
                   trailing: Text('${item.nextChunk}'),
