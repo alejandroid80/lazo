@@ -36,11 +36,22 @@ class SystemOpen {
 
   static Future<bool> copyFileUri(String filePath) async {
     final uri = Uri.file(filePath).toString();
+    final uriCrlf = '$uri\r\n';
+    // Dolphin/KDE on Wayland expect text/uri-list; also set x-kde-cutselection
+    // as copy so Dolphin pastes as copy, not move.
     final candidates = <List<String>>[
-      ['flatpak-spawn', '--host', 'wl-copy', '--type', 'text/uri-list', uri],
-      ['flatpak-spawn', '--host', 'bash', '-lc', 'printf %s "\$1" | xclip -selection clipboard -t text/uri-list', '_', uri],
-      ['wl-copy', '--type', 'text/uri-list', uri],
-      ['bash', '-lc', 'printf %s "\$1" | xclip -selection clipboard -t text/uri-list', '_', uri],
+      ['flatpak-spawn', '--host', 'bash', '-lc',
+        'printf %s "\$1" | wl-copy --type text/uri-list && printf "0" | wl-copy --type application/x-kde-cutselection --foreground false',
+        '_', uriCrlf],
+      ['flatpak-spawn', '--host', 'bash', '-lc',
+        'printf %s "\$1" | xclip -selection clipboard -t text/uri-list -i',
+        '_', uriCrlf],
+      ['bash', '-lc',
+        'printf %s "\$1" | wl-copy --type text/uri-list && printf "0" | wl-copy --type application/x-kde-cutselection --foreground false',
+        '_', uriCrlf],
+      ['bash', '-lc',
+        'printf %s "\$1" | xclip -selection clipboard -t text/uri-list -i',
+        '_', uriCrlf],
     ];
     for (final cmd in candidates) {
       try {
