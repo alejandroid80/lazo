@@ -1,30 +1,89 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:foto_sync_mobile/main.dart';
+import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:foto_sync_mobile/data/local_db.dart';
+import 'package:foto_sync_mobile/data/upload_queue.dart';
+import 'package:foto_sync_mobile/ui/status_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfiNoIsolate;
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('muestra el estado vacío cuando no hay nada pendiente',
+      (tester) async {
+    late Directory dir;
+    late Database db;
+    late UploadQueue queue;
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('fs_widget2_');
+      db = await LocalDb(dir.path).open();
+      queue = UploadQueue(db);
+      await tester.pumpWidget(MaterialApp(
+        home: StatusScreen(queue: queue, syncNow: () async {}, onPair: () {}),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Todo sincronizado'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await db.close();
+      await dir.delete(recursive: true);
+    });
+  });
+
+  testWidgets('lista la cola y recarga al pulsar sincronizar',
+      (tester) async {
+    late Directory dir;
+    late Database db;
+    late UploadQueue queue;
+    var syncs = 0;
+
+    // La BD y el disco son I/O real: fuera de runAsync la zona FakeAsync los congela.
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('fs_widget_');
+      db = await LocalDb(dir.path).open();
+      queue = UploadQueue(db);
+      await queue.enqueue(PendingUpload(
+        sha256: 'a',
+        localUri: 'file:///tmp/a.jpg',
+        originalName: 'a.jpg',
+        mime: 'image/jpeg',
+        size: 1,
+        takenAt: 1,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ));
+      await tester.pumpWidget(MaterialApp(
+        home: StatusScreen(
+          queue: queue,
+          syncNow: () async => syncs++,
+          onPair: () {},
+        ),
+      ));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    expect(find.text('a.jpg'), findsOneWidget);
+    expect(find.text('queued'), findsOneWidget);
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+
+    expect(syncs, 1);
+
+    await tester.runAsync(() async {
+      await db.close();
+      await dir.delete(recursive: true);
+    });
   });
 }
