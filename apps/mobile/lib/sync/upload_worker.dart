@@ -48,7 +48,7 @@ class UploadWorker {
       }
 
       final uploadId = check.uploadId!;
-      await queue.update(id, {'status': 'uploading', 'uploadId': uploadId});
+      await queue.update(id, {'status': 'uploading', 'upload_id': uploadId});
       final total = item.size == 0 ? 0 : (item.size / chunkSize).ceil();
       var index = item.uploadId == uploadId ? item.nextChunk : 0;
 
@@ -56,7 +56,7 @@ class UploadWorker {
         final bytes = await _readChunk(file, index);
         final ack = await client.sendChunk(uploadId, index, bytes);
         index = ack.nextExpected;
-        await queue.update(id, {'nextChunk': index});
+        await queue.update(id, {'next_chunk': index});
       }
       await client.complete(uploadId);
       await queue.remove(id);
@@ -71,8 +71,8 @@ class UploadWorker {
     await queue.update(id, {
       'status': 'error',
       'attempts': attempts,
-      'lastError': message,
-      'nextAttemptAt': DateTime.now().millisecondsSinceEpoch + delay * 1000,
+      'last_error': message,
+      'next_attempt_at': DateTime.now().millisecondsSinceEpoch + delay * 1000,
     });
   }
 
