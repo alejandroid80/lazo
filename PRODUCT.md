@@ -4,7 +4,7 @@
 
 ## Platform
 
-android
+adaptive
 
 ## Users
 
@@ -44,6 +44,8 @@ Both devices need to be reachable on the same local network during transfer.
 - The desktop companion receives the selected media over the local network.
 - Pairing uses a QR code containing the desktop connection details.
 - Lazo does not use a cloud service for this transfer.
+- The current transfer protocol uses HTTP without TLS; transfers should stay
+  on a trusted local network.
 - Synchronization does not automatically delete the phone's originals.
 - Deletion is a separate user action and remains subject to Android's media
   permissions.

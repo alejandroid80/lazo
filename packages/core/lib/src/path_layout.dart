@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:path/path.dart' as p;
 
 class PathLayout {
@@ -7,8 +8,12 @@ class PathLayout {
 
   String get databasePath => p.join(base.path, 'library.sqlite');
   Directory get incomingRoot => Directory(p.join(base.path, 'incoming'));
-  Directory incoming(String uploadId) => Directory(p.join(incomingRoot.path, uploadId));
-  File thumb(String sha256) => File(p.join(base.path, 'thumbs', '${sha256}_256.jpg'));
+  Directory incoming(String uploadId) =>
+      Directory(p.join(incomingRoot.path, uploadId));
+  File thumb(String sha256) =>
+      File(p.join(base.path, 'thumbs', '${sha256}_256.jpg'));
+  File videoThumb(String sha256) =>
+      File(p.join(base.path, 'thumbs', '${sha256}_video_256.jpg'));
 
   Future<File> media(String sha256, String mime, int takenAt) async {
     final dir = Directory(p.join(base.path, 'media', yyyyMm(takenAt)));

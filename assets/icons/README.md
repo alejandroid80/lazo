@@ -27,6 +27,8 @@ android/
   lazo-background-{108..432}.png  Background adaptive por densidad
 linux/
   lazo-{16..512}.png              Iconos PNG con esquinas transparentes
+windows/
+  lazo.ico                        Icono Windows multi-resolución
 ```
 
 ## Android
@@ -43,22 +45,33 @@ falta cambiarlo.
 ## Linux
 
 El bundle Linux incluye `lazo-256.png` y la ventana GTK lo utiliza como icono.
-Después de compilar la app, instala también los tamaños del tema Hicolor y un
-acceso directo de usuario:
+Después de compilar la app, instala el bundle en `~/.local/opt/lazo`, los
+tamaños del tema Hicolor y un acceso directo de usuario:
 
 ```bash
 apps/desktop/linux/install.sh
 ```
 
 El script detecta el bundle de release o debug en `apps/desktop/build/linux`
-y escribe `~/.local/share/applications/lazo.desktop`. También se puede pasar
-directamente la ruta del bundle:
+o acepta directamente la ruta del bundle:
 
 ```bash
 apps/desktop/linux/install.sh apps/desktop/build/linux/x64/release/bundle
 ```
 
-El acceso directo usa `Icon=lazo` y los PNG de Hicolor instalados por el script.
+El acceso directo usa `Icon=lazo` y los PNG de Hicolor instalados por el
+script.
+
+## Windows
+
+`apps/desktop/windows/runner/resources/app_icon.ico` contiene el mismo icono
+para el ejecutable Windows. Se genera desde el PNG de 256 px:
+
+```sh
+magick assets/icons/linux/lazo-256.png \
+  -define icon:auto-resize=256,128,64,48,32,16 \
+  apps/desktop/windows/runner/resources/app_icon.ico
+```
 
 ## Regenerar los PNG
 

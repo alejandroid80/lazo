@@ -32,8 +32,12 @@ if [ -z "$bundle_dir" ] || [ ! -x "$bundle_dir/lazo_desktop" ]; then
   exit 1
 fi
 
+install_dir="$HOME/.local/opt/lazo"
 icon_root="$HOME/.local/share/icons/hicolor"
 applications_dir="$HOME/.local/share/applications"
+install -d "$install_dir"
+cp -a "$bundle_dir/." "$install_dir/"
+
 install -Dm644 "$repo_root/assets/icons/lazo-icon.svg" \
   "$icon_root/scalable/apps/lazo.svg"
 for size in 16 22 24 32 48 64 128 256 512; do
@@ -51,8 +55,7 @@ Version=1.0
 Type=Application
 Name=Lazo
 Comment=Sincroniza fotos localmente con el PC
-Exec="$bundle_dir/lazo_desktop"
-Path=$bundle_dir
+Exec="$install_dir/lazo_desktop"
 Icon=lazo
 Terminal=false
 Categories=Graphics;Utility;
@@ -62,4 +65,12 @@ chmod 644 "$temporary_file"
 mv "$temporary_file" "$desktop_file"
 trap - 0 HUP INT TERM
 
-printf 'Installed Lazo desktop launcher: %s\n' "$desktop_file"
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "$icon_root"
+fi
+
+printf 'Installed Lazo to %s\n' "$install_dir"
+printf 'Installed desktop launcher: %s\n' "$desktop_file"
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  printf 'Note: install FFmpeg to enable video thumbnails.\n' >&2
+fi

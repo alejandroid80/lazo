@@ -1,10 +1,15 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
   final String currentPath;
   final Future<void> Function(String newPath) onSave;
-  const SettingsScreen({super.key, required this.currentPath, required this.onSave});
+  const SettingsScreen({
+    super.key,
+    required this.currentPath,
+    required this.onSave,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -32,7 +37,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final chosen = await showDialog<String>(
       context: context,
       builder: (_) => _DirectoryPickerDialog(
-        initial: initial.existsSync() ? initial : Directory(Platform.environment['HOME'] ?? '/'),
+        initial: initial.existsSync()
+            ? initial
+            : Directory(Platform.environment['HOME'] ?? '/'),
       ),
     );
     if (chosen != null) _controller.text = chosen;
@@ -44,12 +51,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() => _error = 'La ruta no puede estar vacía.');
       return;
     }
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       await widget.onSave(path);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) setState(() { _saving = false; _error = '$e'; });
+      if (mounted)
+        setState(() {
+          _saving = false;
+          _error = '$e';
+        });
     }
   }
 
@@ -57,49 +71,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Ajustes')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text('Carpeta de respaldo', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          const Text(
-            'Aquí se guardan las fotos y vídeos sincronizados, organizados por fecha. '
-            'Cambiar la carpeta reinicia la biblioteca activa; los archivos de la carpeta anterior no se borran.',
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  decoration: InputDecoration(
-                    labelText: 'Ruta de la carpeta',
-                    border: const OutlineInputBorder(),
-                    errorText: _error,
-                  ),
-                  onChanged: (_) { if (_error != null) setState(() => _error = null); },
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 880),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ajustes',
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: _saving ? null : _pickDirectory,
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Examinar'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.save),
-              label: Text(_saving ? 'Guardando…' : 'Guardar'),
+                const SizedBox(height: 8),
+                Text(
+                  'Elige dónde se guardan las fotos y vídeos que llegan desde tu móvil.',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.folder_special_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Carpeta de respaldo',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Aquí se guardan las fotos y vídeos sincronizados, organizados por fecha. '
+                        'Cambiar la carpeta reinicia la biblioteca activa; los archivos de la carpeta anterior no se borran.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final pathField = TextField(
+                            controller: _controller,
+                            decoration: InputDecoration(
+                              labelText: 'Ruta de la carpeta',
+                              border: const OutlineInputBorder(),
+                              errorText: _error,
+                            ),
+                            onChanged: (_) {
+                              if (_error != null) {
+                                setState(() => _error = null);
+                              }
+                            },
+                          );
+                          final browseButton = OutlinedButton.icon(
+                            onPressed: _saving ? null : _pickDirectory,
+                            icon: const Icon(Icons.folder_open),
+                            label: const Text('Examinar'),
+                          );
+                          if (constraints.maxWidth < 560) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                pathField,
+                                const SizedBox(height: 12),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: browseButton,
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: pathField),
+                              const SizedBox(width: 12),
+                              browseButton,
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 24),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.icon(
+                          onPressed: _saving ? null : _save,
+                          icon: _saving
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.save),
+                          label: Text(_saving ? 'Guardando…' : 'Guardar'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -126,9 +218,19 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
 
   Future<List<Directory>> _list(Directory dir) async {
     try {
-      final entries = await dir.list().where((e) => e is Directory).cast<Directory>().toList();
-      entries.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
-      return entries.where((d) => !d.path.split(Platform.pathSeparator).last.startsWith('.')).toList();
+      final entries = await dir
+          .list()
+          .where((e) => e is Directory)
+          .cast<Directory>()
+          .toList();
+      entries.sort(
+        (a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()),
+      );
+      return entries
+          .where(
+            (d) => !d.path.split(Platform.pathSeparator).last.startsWith('.'),
+          )
+          .toList();
     } catch (_) {
       return [];
     }
@@ -170,7 +272,9 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
                       for (final d in dirs)
                         ListTile(
                           leading: const Icon(Icons.folder),
-                          title: Text(d.path.split(Platform.pathSeparator).last),
+                          title: Text(
+                            d.path.split(Platform.pathSeparator).last,
+                          ),
                           onTap: () => _go(d),
                         ),
                       if (snap.connectionState == ConnectionState.waiting)
@@ -178,7 +282,8 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
                           padding: EdgeInsets.all(16),
                           child: Center(child: CircularProgressIndicator()),
                         ),
-                      if (snap.connectionState != ConnectionState.waiting && dirs.isEmpty)
+                      if (snap.connectionState != ConnectionState.waiting &&
+                          dirs.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(16),
                           child: Text('Sin subcarpetas visibles.'),
@@ -192,8 +297,14 @@ class _DirectoryPickerDialogState extends State<_DirectoryPickerDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(context, _current.path), child: const Text('Usar esta carpeta')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _current.path),
+          child: const Text('Usar esta carpeta'),
+        ),
       ],
     );
   }

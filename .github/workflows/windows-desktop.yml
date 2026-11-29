@@ -1,0 +1,55 @@
+name: Windows desktop build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/desktop/**"
+      - "packages/core/**"
+      - ".github/workflows/windows-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        working-directory: apps/desktop
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: apps/desktop
+        run: flutter test
+
+      - name: Build Windows release
+        working-directory: apps/desktop
+        run: flutter build windows --release
+
+      - name: Package release
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          $executable = Join-Path $releaseDir "lazo_desktop.exe"
+          if (-not (Test-Path $executable)) {
+            throw "Windows release executable not found: $executable"
+          }
+          $archive = "build/windows/lazo-windows-x64.zip"
+          New-Item -ItemType Directory -Force -Path "build/windows" | Out-Null
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath $archive -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lazo-windows-x64
+          path: apps/desktop/build/windows/lazo-windows-x64.zip
+          if-no-files-found: error

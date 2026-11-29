@@ -2,6 +2,17 @@ import 'dart:io';
 
 class SystemOpen {
   static Future<bool> open(String target) async {
+    if (Platform.isWindows) {
+      try {
+        await Process.start('explorer.exe', [
+          target,
+        ], mode: ProcessStartMode.detached);
+        return true;
+      } on ProcessException {
+        return false;
+      }
+    }
+
     // The desktop app runs inside a toolbox; host commands must go through
     // flatpak-spawn --host. Fall back to direct commands when available.
     final candidates = <List<String>>[
@@ -40,18 +51,38 @@ class SystemOpen {
     // Dolphin/KDE on Wayland expect text/uri-list; also set x-kde-cutselection
     // as copy so Dolphin pastes as copy, not move.
     final candidates = <List<String>>[
-      ['flatpak-spawn', '--host', 'bash', '-lc',
+      [
+        'flatpak-spawn',
+        '--host',
+        'bash',
+        '-lc',
         'printf %s "\$1" | wl-copy --type text/uri-list && printf "0" | wl-copy --type application/x-kde-cutselection --foreground false',
-        '_', uriCrlf],
-      ['flatpak-spawn', '--host', 'bash', '-lc',
+        '_',
+        uriCrlf,
+      ],
+      [
+        'flatpak-spawn',
+        '--host',
+        'bash',
+        '-lc',
         'printf %s "\$1" | xclip -selection clipboard -t text/uri-list -i',
-        '_', uriCrlf],
-      ['bash', '-lc',
+        '_',
+        uriCrlf,
+      ],
+      [
+        'bash',
+        '-lc',
         'printf %s "\$1" | wl-copy --type text/uri-list && printf "0" | wl-copy --type application/x-kde-cutselection --foreground false',
-        '_', uriCrlf],
-      ['bash', '-lc',
+        '_',
+        uriCrlf,
+      ],
+      [
+        'bash',
+        '-lc',
         'printf %s "\$1" | xclip -selection clipboard -t text/uri-list -i',
-        '_', uriCrlf],
+        '_',
+        uriCrlf,
+      ],
     ];
     for (final cmd in candidates) {
       try {

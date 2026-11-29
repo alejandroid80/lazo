@@ -1,10 +1,12 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:foto_sync_desktop/data/album_repository.dart';
 import 'package:foto_sync_desktop/data/database.dart';
 import 'package:foto_sync_desktop/data/media_repository.dart';
+import 'package:foto_sync_desktop/ui/album_screen.dart';
 import 'package:foto_sync_desktop/ui/gallery_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:foto_sync_desktop/ui/thumbnail_cache.dart';
@@ -52,35 +54,73 @@ void main() {
     final fixture = await setUpFixture(tester);
 
     await tester.runAsync(() async {
-      await fixture.media.insert(MediaItem(
-        sha256: 'abc',
-        originalName: 'verano.jpg',
-        relativePath: 'media/2026/07/abc.jpg',
-        mime: 'image/jpeg',
-        size: 10,
-        takenAt: 100,
-        importedAt: 200,
-      ));
-      await fixture.media.insert(MediaItem(
-        sha256: 'def',
-        originalName: 'invierno.jpg',
-        relativePath: 'media/2026/01/def.jpg',
-        mime: 'image/jpeg',
-        size: 10,
-        takenAt: 90,
-        importedAt: 200,
-      ));
-      await tester.pumpWidget(MaterialApp(
+      await fixture.media.insert(
+        MediaItem(
+          sha256: 'abc',
+          originalName: 'verano.jpg',
+          relativePath: 'media/2026/07/abc.jpg',
+          mime: 'image/jpeg',
+          size: 10,
+          takenAt: 100,
+          importedAt: 200,
+        ),
+      );
+      await fixture.media.insert(
+        MediaItem(
+          sha256: 'def',
+          originalName: 'invierno.jpg',
+          relativePath: 'media/2026/01/def.jpg',
+          mime: 'image/jpeg',
+          size: 10,
+          takenAt: 90,
+          importedAt: 200,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
           home: GalleryScreen(
-              media: fixture.media,
-              albums: fixture.albums,
-              cache: fixture.cache)));
+            media: fixture.media,
+            albums: fixture.albums,
+            cache: fixture.cache,
+          ),
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
 
     expect(find.text('verano.jpg'), findsOneWidget);
     expect(find.text('invierno.jpg'), findsOneWidget);
+    expect(find.text('2 elementos'), findsOneWidget);
+
+    await tester.runAsync(fixture.dispose);
+  });
+
+  testWidgets('la lista de álbumes abre el álbum seleccionado', (tester) async {
+    final fixture = await setUpFixture(tester);
+    await tester.runAsync(() async {
+      await fixture.albums.create('Viaje');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AlbumScreen(
+            albums: fixture.albums,
+            media: fixture.media,
+            cache: fixture.cache,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    await tester.tap(find.text('Viaje'));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    expect(find.text('No hay medios en este álbum'), findsOneWidget);
 
     await tester.runAsync(fixture.dispose);
   });
@@ -89,17 +129,49 @@ void main() {
     final fixture = await setUpFixture(tester);
 
     await tester.runAsync(() async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(
+        MaterialApp(
           home: GalleryScreen(
-              media: fixture.media,
-              albums: fixture.albums,
-              cache: fixture.cache)));
+            media: fixture.media,
+            albums: fixture.albums,
+            cache: fixture.cache,
+          ),
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pump();
 
     expect(find.text('Tu biblioteca está vacía'), findsOneWidget);
     expect(find.textContaining('Empareja el móvil'), findsOneWidget);
+
+    await tester.runAsync(fixture.dispose);
+  });
+
+  testWidgets('la barra de búsqueda se adapta a una ventana estrecha', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(640, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final fixture = await setUpFixture(tester);
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GalleryScreen(
+            media: fixture.media,
+            albums: fixture.albums,
+            cache: fixture.cache,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    expect(find.text('Buscar por nombre'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
     await tester.runAsync(fixture.dispose);
   });

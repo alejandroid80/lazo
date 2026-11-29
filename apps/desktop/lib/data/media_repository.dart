@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -9,13 +10,27 @@ class MediaRepository {
   MediaRepository(this._db, this._layout);
 
   Future<int> insert(MediaItem item) async {
-    await _db.insert('media', item.toDb(), conflictAlgorithm: ConflictAlgorithm.ignore);
-    final rows = await _db.query('media', columns: ['id'], where: 'sha256 = ?', whereArgs: [item.sha256]);
+    await _db.insert(
+      'media',
+      item.toDb(),
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+    final rows = await _db.query(
+      'media',
+      columns: ['id'],
+      where: 'sha256 = ?',
+      whereArgs: [item.sha256],
+    );
     return rows.first['id'] as int;
   }
 
   Future<int?> idByHash(String sha256) async {
-    final rows = await _db.query('media', columns: ['id'], where: 'sha256 = ?', whereArgs: [sha256]);
+    final rows = await _db.query(
+      'media',
+      columns: ['id'],
+      where: 'sha256 = ?',
+      whereArgs: [sha256],
+    );
     return rows.isEmpty ? null : rows.first['id'] as int;
   }
 
@@ -36,7 +51,9 @@ class MediaRepository {
       clauses.add('m.favorite = 1');
     }
     if (albumId != null) {
-      clauses.add('EXISTS (SELECT 1 FROM album_media am WHERE am.media_id = m.id AND am.album_id = ?)');
+      clauses.add(
+        'EXISTS (SELECT 1 FROM album_media am WHERE am.media_id = m.id AND am.album_id = ?)',
+      );
       args.add(albumId);
     }
     if (yearMonth != null && yearMonth.isNotEmpty) {
@@ -47,7 +64,10 @@ class MediaRepository {
         final month = int.tryParse(parts[1]);
         if (year != null && month != null) {
           final start = DateTime.utc(year, month).millisecondsSinceEpoch;
-          final end = DateTime.utc(month == 12 ? year + 1 : year, month == 12 ? 1 : month + 1).millisecondsSinceEpoch;
+          final end = DateTime.utc(
+            month == 12 ? year + 1 : year,
+            month == 12 ? 1 : month + 1,
+          ).millisecondsSinceEpoch;
           clauses.add('m.taken_at >= ? AND m.taken_at < ?');
           args.addAll([start, end]);
         }
@@ -72,7 +92,10 @@ class MediaRepository {
     final rows = await _db.rawQuery(
       "SELECT DISTINCT strftime('%Y-%m', taken_at / 1000, 'unixepoch') AS ym FROM media ORDER BY ym DESC",
     );
-    return rows.map((r) => r['ym'] as String).where((e) => e.isNotEmpty).toList();
+    return rows
+        .map((r) => r['ym'] as String)
+        .where((e) => e.isNotEmpty)
+        .toList();
   }
 
   Future<void> deleteMedia(MediaItem item) async {
@@ -80,13 +103,23 @@ class MediaRepository {
     await _db.delete('media', where: 'id = ?', whereArgs: [item.id]);
     final file = File(absolutePath(item));
     if (await file.exists()) await file.delete();
-    final thumb = _layout.thumb(item.sha256);
-    if (await thumb.exists()) await thumb.delete();
+    for (final thumb in [
+      _layout.thumb(item.sha256),
+      _layout.videoThumb(item.sha256),
+    ]) {
+      if (await thumb.exists()) await thumb.delete();
+    }
   }
 
   Future<void> setFavorite(int id, bool value) async {
-    await _db.update('media', {'favorite': value ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+    await _db.update(
+      'media',
+      {'favorite': value ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
-  String absolutePath(MediaItem item) => p.join(_layout.base.path, item.relativePath);
+  String absolutePath(MediaItem item) =>
+      p.join(_layout.base.path, item.relativePath);
 }
