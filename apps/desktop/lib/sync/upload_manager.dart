@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'dart:math';
+
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import '../data/media_repository.dart';
 
 class UploadManager {
@@ -23,14 +25,22 @@ class UploadManager {
     );
     if (rows.isNotEmpty) {
       final existingId = rows.first['upload_id'] as String;
-      if (await _layout.incoming(existingId).exists()) {
-        return CheckResponse.needed(existingId);
+      final incomingDir = _layout.incoming(existingId);
+      final received = (rows.first['received_chunks'] as num).toInt();
+      var chunksPresent = await incomingDir.exists();
+      for (var i = 0; chunksPresent && i < received; i++) {
+        final chunk = File(
+          p.join(incomingDir.path, i.toString().padLeft(6, '0')),
+        );
+        chunksPresent = await chunk.exists();
       }
-      // Un complete fallido ya borró los chunks: la sesión no es reanudable.
-      await _db.delete('uploads', where: 'upload_id = ?', whereArgs: [existingId]);
+      if (chunksPresent) return CheckResponse.needed(existingId);
+      // A stale session cannot resume without every chunk acknowledged in the DB.
+      await _discard(existingId);
     }
 
-    final id = '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+    final id =
+        '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
     final total = req.size == 0 ? 0 : (req.size / chunkSize).ceil();
     await _db.insert('uploads', {
       'upload_id': id,
@@ -47,7 +57,11 @@ class UploadManager {
     return CheckResponse.needed(id);
   }
 
-  Future<ChunkAck> acceptChunk(String uploadId, int index, List<int> bytes) async {
+  Future<ChunkAck> acceptChunk(
+    String uploadId,
+    int index,
+    List<int> bytes,
+  ) async {
     final session = await _session(uploadId);
     final received = (session['received_chunks'] as num).toInt();
     if (index < received) {
@@ -78,6 +92,18 @@ class UploadManager {
       throw ConflictException('faltan chunks: $received de $total');
     }
 
+    final incomingDir = _layout.incoming(uploadId);
+    final chunks = [
+      for (var i = 0; i < received; i++)
+        File(p.join(incomingDir.path, i.toString().padLeft(6, '0'))),
+    ];
+    for (var i = 0; i < chunks.length; i++) {
+      if (!await chunks[i].exists()) {
+        await _discard(uploadId);
+        throw ConflictException('falta el chunk $i; la subida se reiniciará');
+      }
+    }
+
     final sha = session['sha256'] as String;
     final mime = session['mime'] as String;
     final takenAt = (session['taken_at'] as num).toInt();
@@ -85,8 +111,7 @@ class UploadManager {
     final sink = finalFile.openWrite();
     // El cliente puede dividir el archivo en chunks más pequeños que chunkSize,
     // así que se ensamblan todos los chunks recibidos, no solo el total estimado.
-    for (var i = 0; i < received; i++) {
-      final chunk = File(p.join(_layout.incoming(uploadId).path, i.toString().padLeft(6, '0')));
+    for (final chunk in chunks) {
       sink.add(await chunk.readAsBytes());
     }
     await sink.close();
@@ -98,22 +123,30 @@ class UploadManager {
       throw const UnprocessableException('el hash del archivo no coincide');
     }
 
-    final mediaId = await media.insert(MediaItem(
-      sha256: sha,
-      originalName: session['original_name'] as String,
-      relativePath: p.relative(finalFile.path, from: _layout.base.path),
-      mime: mime,
-      size: (session['expected_size'] as num).toInt(),
-      takenAt: takenAt,
-      importedAt: DateTime.now().millisecondsSinceEpoch,
-    ));
+    final mediaId = await media.insert(
+      MediaItem(
+        sha256: sha,
+        originalName: session['original_name'] as String,
+        relativePath: p.relative(finalFile.path, from: _layout.base.path),
+        mime: mime,
+        size: (session['expected_size'] as num).toInt(),
+        takenAt: takenAt,
+        importedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
     await _discard(uploadId);
     return mediaId;
   }
 
   Future<Map<String, Object?>> _session(String uploadId) async {
-    final rows = await _db.query('uploads', where: 'upload_id = ?', whereArgs: [uploadId], limit: 1);
-    if (rows.isEmpty) throw NotFoundException('sesión de subida no encontrada: $uploadId');
+    final rows = await _db.query(
+      'uploads',
+      where: 'upload_id = ?',
+      whereArgs: [uploadId],
+      limit: 1,
+    );
+    if (rows.isEmpty)
+      throw NotFoundException('sesión de subida no encontrada: $uploadId');
     return rows.first;
   }
 

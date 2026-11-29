@@ -132,20 +132,14 @@ void main() {
 
     await tester.tap(find.text('Listo'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Diagnóstico'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
-    );
-    await tester.pump();
+    await tester.tap(find.byTooltip('Reportar un error'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Estado de sincronización'), findsOneWidget);
-    expect(find.text('En la cola'), findsOneWidget);
-    expect(find.text('Carpetas incluidas'), findsOneWidget);
-    expect(find.text('Último análisis'), findsOneWidget);
-    expect(find.textContaining('lastSeenMs'), findsNothing);
+    expect(find.text('Reportar un error'), findsOneWidget);
+    expect(find.byKey(const Key('bug-report-description')), findsOneWidget);
 
-    await tester.tap(find.text('Listo'));
-    await tester.pump();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
 
     await tester.runAsync(() async {
       await db.close();

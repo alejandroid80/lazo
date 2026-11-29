@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
+import 'bug_report_dialog.dart';
 import 'folders_screen.dart';
 import 'lazo_feedback.dart';
 import 'synced_cleanup_screen.dart';
@@ -185,8 +186,11 @@ class _StatusScreenState extends State<StatusScreen> {
           actions: [
             IconButton(
               icon: const Icon(Icons.bug_report_outlined),
-              tooltip: 'Diagnóstico',
-              onPressed: _showDebug,
+              tooltip: 'Reportar un error',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const BugReportDialog(),
+              ),
             ),
             IconButton(
               icon: const Icon(Icons.folder_open),
@@ -395,81 +399,6 @@ class _StatusScreenState extends State<StatusScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> _showDebug() async {
-    await widget.prefs.reload();
-    final selected = widget.prefs.getStringList('selectedAlbumIds');
-    final lastSeen = widget.prefs.getInt('lastSeenMs');
-    final pending = await widget.queue.pending();
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => LazoAlertDialog(
-        icon: Icons.sync_rounded,
-        title: 'Estado de sincronización',
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _StatusInfoRow(label: 'En la cola', value: '${pending.length}'),
-            const Divider(height: 20),
-            _StatusInfoRow(
-              label: 'Carpetas incluidas',
-              value: selected == null ? 'Todas' : '${selected.length}',
-            ),
-            const Divider(height: 20),
-            _StatusInfoRow(
-              label: 'Último análisis',
-              value: lastSeen == null
-                  ? 'Sin registro'
-                  : _formatDate(
-                      DateTime.fromMillisecondsSinceEpoch(lastSeen),
-                    ),
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Listo'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusInfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _StatusInfoRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: LazoPalette.foregroundMuted,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: LazoPalette.foreground,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

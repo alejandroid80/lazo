@@ -93,6 +93,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
   Widget build(BuildContext context) {
     return WithForegroundTask(
       child: MaterialApp(
+        debugShowCheckedModeBanner: false,
         theme: LazoTheme.dracula,
         themeMode: ThemeMode.dark,
         home: _pairing == null
