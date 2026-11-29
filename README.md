@@ -1,50 +1,110 @@
 # Lazo
 
-![Lazo — sincronización local de fotos](lazo.jpeg)
+<p align="center">
+  <img src="assets/icons/lazo-icon.svg" alt="Logo de Lazo" width="160">
+</p>
 
-Lazo sincroniza fotos y vídeos seleccionados de un móvil Android con un
-ordenador a través de la misma red local. El emparejamiento se realiza con un
-código QR y la transferencia no usa un servicio en la nube. Los originales
-permanecen en el móvil salvo que la persona elija borrarlos explícitamente.
+<p align="center">
+  Sincroniza las fotos y los vídeos de tu Android con tu ordenador, directamente
+  por la red local y sin subirlos a la nube.
+</p>
 
-## Aplicaciones
+Lazo es una aplicación para copiar y organizar fotos y vídeos entre un móvil
+Android y un ordenador Linux o Windows. El móvil y el ordenador se emparejan
+escaneando un código QR; después, la app móvil mantiene una cola de los
+elementos seleccionados y el escritorio los recibe y organiza en una biblioteca
+local.
 
-- `apps/mobile/`: aplicación Android para emparejar el ordenador, seleccionar
-  carpetas y gestionar la cola de sincronización.
-- `apps/desktop/`: aplicación de escritorio que recibe y organiza los medios;
-  está configurada para Linux.
-- `packages/core/`: modelos y protocolo compartidos.
+La transferencia no elimina los originales del teléfono. Puedes elegir qué
+carpetas o álbumes incluir, ver qué elementos están pendientes o ya se han
+sincronizado y borrar elementos del móvil únicamente mediante una acción
+explícita.
 
-## Puesta en marcha
+## Funciones
 
-1. Conecta el móvil y el ordenador a la misma red local.
-2. Inicia la aplicación desktop y muestra su QR de emparejamiento.
-3. En Android, escanea el QR, selecciona las carpetas y revisa la cola.
+- **Emparejamiento con QR:** configura la conexión local entre Android y el
+  ordenador sin introducir manualmente direcciones ni tokens.
+- **Sincronización directa:** transfiere los archivos por la misma red local,
+  sin cuentas ni almacenamiento en la nube.
+- **Selección y cola:** escoge los álbumes que quieres sincronizar y consulta
+  el estado de cada elemento pendiente.
+- **Reanudación de transferencias:** los archivos se envían por fragmentos;
+  las subidas incompletas pueden reanudarse y las sesiones con fragmentos
+  ausentes se reinician de forma recuperable.
+- **Biblioteca de escritorio:** consulta, busca, ordena y organiza el contenido
+  recibido con álbumes y favoritos; la galería incluye miniaturas de fotos y
+  vídeos.
+- **Control de borrado:** los originales permanecen en el móvil. La limpieza de
+  medios sincronizados requiere confirmación y una acción manual.
+- **Reporte de errores:** desde Android puedes preparar un issue de GitHub con
+  una descripción y las versiones de la app y del sistema. El reporte se abre
+  para que lo revises y lo envíes; no se incluyen fotos, rutas, datos de
+  emparejamiento ni registros.
+- **Linux y Windows:** la aplicación de escritorio está disponible para ambas
+  plataformas.
 
-Para desarrollo se necesita Flutter y Dart. Android también requiere el
-toolchain de Android; el destino desktop configurado en este repositorio es
-Linux.
+## Descargas
+
+Consulta la sección [Releases](https://github.com/alejandroid80/lazo/releases)
+para descargar la versión más reciente:
+
+| Plataforma | Descarga | Instalación |
+|---|---|---|
+| Windows x64 | [Lazo para Windows](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-windows-x64.zip) | Extrae el ZIP y ejecuta `lazo_desktop.exe`. Puede ser necesario instalar el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). |
+| Linux x64 | [Paquete de Lazo para Linux](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-linux-x64-1.0.0-1.tar.gz) | Extrae el `.tar.gz` y ejecuta `./apps/desktop/linux/install.sh`. Después, abre Lazo desde el menú de aplicaciones. Requiere GTK 3; FFmpeg habilita las miniaturas de vídeo. |
+| Android | [APK de Lazo](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-android-1.0.0.apk) | Descarga e instala el APK. Android puede pedir permiso para instalar aplicaciones desde esa fuente. |
+
+## Primeros pasos
+
+1. Instala y abre Lazo en Linux o Windows.
+2. En el escritorio, abre la pantalla de emparejamiento para mostrar el código
+   QR.
+3. Instala Lazo en Android y escanea el código QR.
+4. Selecciona los álbumes o carpetas que quieras sincronizar.
+5. Mantén ambos dispositivos en la misma red local y pulsa sincronizar.
+
+## Privacidad y seguridad de red
+
+Los archivos se transfieren directamente entre el móvil y el ordenador. Lazo no
+usa un servicio en la nube para sincronizarlos. El protocolo actual utiliza
+HTTP sin TLS: usa Lazo únicamente en una red local de confianza. Evita redes
+públicas o compartidas.
+
+## Desarrollo
+
+El proyecto está organizado como un monorepo Flutter:
+
+- `apps/mobile/`: cliente Android; emparejamiento, selección de medios, cola y
+  transferencias.
+- `apps/desktop/`: aplicación Linux/Windows; servidor local, emparejamiento y
+  biblioteca de medios recibidos.
+- `packages/core/`: modelos y protocolo compartidos entre las aplicaciones.
+
+Se necesita Flutter y Dart. Para Android, instala también Android SDK y conecta
+un dispositivo o inicia un emulador. Para ejecutar la aplicación de escritorio
+en Linux, instala las dependencias de escritorio de Flutter y GTK 3.
 
 ```sh
 cd apps/desktop
 flutter pub get
+flutter test
 flutter run -d linux
 ```
 
-En otra terminal, inicia la app Android con un dispositivo conectado:
+En otra terminal, inicia la app Android:
 
 ```sh
 cd apps/mobile
 flutter pub get
+flutter test
 flutter run -d <dispositivo-android>
 ```
 
-## Privacidad y red
-
-Las transferencias se realizan directamente entre los dispositivos por la red
-local, sin nube. El protocolo actual usa HTTP sin TLS; utiliza una red local de
-confianza.
+Para compilar la aplicación de escritorio para Windows se requiere Windows y
+Visual Studio 2022 con las herramientas de C++. El workflow de GitHub Actions
+genera el paquete Windows x64.
 
 ## Pruebas
 
-Ejecuta `flutter test` desde `apps/mobile/`, `apps/desktop/` o `packages/core/`.
+Ejecuta `flutter test` desde `apps/mobile/`, `apps/desktop/` o
+`packages/core/` para probar cada paquete.
