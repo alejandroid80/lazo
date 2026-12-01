@@ -169,7 +169,10 @@ class _StatusScreenState extends State<StatusScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SyncedCleanupScreen(synced: widget.syncedStore),
+        builder: (_) => SyncedCleanupScreen(
+              synced: widget.syncedStore,
+              prefs: widget.prefs,
+            ),
       ),
     );
     _reload();

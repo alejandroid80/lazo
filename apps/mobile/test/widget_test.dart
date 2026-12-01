@@ -196,6 +196,56 @@ void main() {
   );
 
   testWidgets(
+    'alterna entre vista de lista y cuadrícula y recuerda la elección',
+    (tester) async {
+      late Directory dir;
+      late Database db;
+      late SyncedStore synced;
+      late SharedPreferences prefs;
+
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() async {
+        prefs = await SharedPreferences.getInstance();
+        dir = await Directory.systemTemp.createTemp('fs_cleanup_view_');
+        db = await LocalDb(dir.path).open();
+        synced = SyncedStore(db);
+        await synced.markSynced(
+          'file:///tmp/grid.jpg',
+          'hash-grid',
+          originalName: 'grid.jpg',
+          assetId: 'asset-grid',
+        );
+        await tester.pumpWidget(
+          MaterialApp(home: SyncedCleanupScreen(synced: synced, prefs: prefs)),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+
+      expect(find.byType(CheckboxListTile), findsOneWidget);
+      expect(find.byType(GridView), findsNothing);
+
+      await tester.tap(find.byTooltip('Vista de cuadrícula'));
+      await tester.pump();
+
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(prefs.getString('cleanupViewMode'), 'grid');
+
+      await tester.tap(find.byTooltip('Vista de lista'));
+      await tester.pump();
+
+      expect(find.byType(ListView), findsOneWidget);
+      expect(prefs.getString('cleanupViewMode'), 'list');
+
+      await tester.runAsync(() async {
+        await db.close();
+        await dir.delete(recursive: true);
+      });
+    },
+  );
+
+  testWidgets(
     'el pellizco redimensiona miniaturas y un dedo desplaza la rejilla',
     (tester) async {
       late Directory dir;

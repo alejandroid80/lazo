@@ -1,28 +1,45 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../data/synced_store.dart';
 import 'lazo_feedback.dart';
 import 'media_thumbnail.dart';
 
 class SyncedCleanupScreen extends StatefulWidget {
   final SyncedStore synced;
-  const SyncedCleanupScreen({super.key, required this.synced});
+  final SharedPreferences? prefs;
+  const SyncedCleanupScreen({super.key, required this.synced, this.prefs});
 
   @override
   State<SyncedCleanupScreen> createState() => _SyncedCleanupScreenState();
 }
 
 class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
+  static const _viewModeKey = 'cleanupViewMode';
+
   bool _loading = true;
   bool _deleting = false;
+  bool _gridView = false;
   List<Map<String, Object?>> _items = [];
   final Set<String> _selectedUris = {};
 
   @override
   void initState() {
     super.initState();
+    _gridView = widget.prefs?.getString(_viewModeKey) == 'grid';
     _load();
+  }
+
+  void _toggleView() {
+    if (_deleting) return;
+    setState(() => _gridView = !_gridView);
+    unawaited(
+      widget.prefs?.setString(_viewModeKey, _gridView ? 'grid' : 'list'),
+    );
   }
 
   Future<void> _load() async {
@@ -121,10 +138,94 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     await _load();
   }
 
+  Widget _buildList() {
+    return ListView.builder(
+      itemCount: _items.length,
+      itemBuilder: (context, index) {
+        final item = _items[index];
+        final uri = item['local_uri'] as String;
+        final name = (item['original_name'] as String?)?.trim();
+        final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
+        final checked = _selectedUris.contains(uri);
+        return CheckboxListTile(
+          value: checked,
+          secondary: SizedBox(
+            width: 56,
+            height: 56,
+            child: MediaThumbnail(
+              assetId: item['asset_id'] as String?,
+              localUri: uri,
+              size: 160,
+              borderRadius: BorderRadius.circular(8),
+              placeholderIconSize: 24,
+            ),
+          ),
+          controlAffinity: ListTileControlAffinity.trailing,
+          title: Text(title),
+          subtitle: Text(item['sha256'] as String),
+          onChanged: _deleting
+              ? null
+              : (v) => setState(() {
+                    if (v == true) {
+                      _selectedUris.add(uri);
+                    } else {
+                      _selectedUris.remove(uri);
+                    }
+                  }),
+        );
+      },
+    );
+  }
+
+  Widget _buildGrid() {
+    return GridView.builder(
+      padding: const EdgeInsets.all(8),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 128,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.78,
+      ),
+      itemCount: _items.length,
+      itemBuilder: (context, index) {
+        final item = _items[index];
+        final uri = item['local_uri'] as String;
+        final name = (item['original_name'] as String?)?.trim();
+        final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
+        final checked = _selectedUris.contains(uri);
+        return _CleanupGridTile(
+          assetId: item['asset_id'] as String?,
+          localUri: uri,
+          title: title,
+          selected: checked,
+          enabled: !_deleting,
+          onToggle: () => setState(() {
+            if (checked) {
+              _selectedUris.remove(uri);
+            } else {
+              _selectedUris.add(uri);
+            }
+          }),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Borrar sincronizadas')),
+      appBar: AppBar(
+        title: const Text('Borrar sincronizadas'),
+        actions: [
+          IconButton(
+            tooltip: _gridView ? 'Vista de lista' : 'Vista de cuadrícula',
+            icon: Icon(
+              _gridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            ),
+            onPressed: _deleting ? null : _toggleView,
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
@@ -139,42 +240,7 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
                       ),
                     ),
                     Expanded(
-                      child: ListView.builder(
-                        itemCount: _items.length,
-                        itemBuilder: (context, index) {
-                          final item = _items[index];
-                          final uri = item['local_uri'] as String;
-                          final name = (item['original_name'] as String?)?.trim();
-                          final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
-                          final checked = _selectedUris.contains(uri);
-                          return CheckboxListTile(
-                            value: checked,
-                            secondary: SizedBox(
-                              width: 56,
-                              height: 56,
-                              child: MediaThumbnail(
-                                assetId: item['asset_id'] as String?,
-                                localUri: uri,
-                                size: 160,
-                                borderRadius: BorderRadius.circular(8),
-                                placeholderIconSize: 24,
-                              ),
-                            ),
-                            controlAffinity: ListTileControlAffinity.trailing,
-                            title: Text(title),
-                            subtitle: Text(item['sha256'] as String),
-                            onChanged: _deleting
-                                ? null
-                                : (v) => setState(() {
-                                      if (v == true) {
-                                        _selectedUris.add(uri);
-                                      } else {
-                                        _selectedUris.remove(uri);
-                                      }
-                                    }),
-                          );
-                        },
-                      ),
+                      child: _gridView ? _buildGrid() : _buildList(),
                     ),
                     SafeArea(
                       child: Padding(
@@ -193,6 +259,77 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+class _CleanupGridTile extends StatelessWidget {
+  final String? assetId;
+  final String localUri;
+  final String title;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onToggle;
+
+  const _CleanupGridTile({
+    required this.assetId,
+    required this.localUri,
+    required this.title,
+    required this.selected,
+    required this.enabled,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onToggle : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  MediaThumbnail(assetId: assetId, localUri: localUri, size: 160),
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colorScheme.surface.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        selected ? Icons.check_box : Icons.check_box_outline_blank,
+                        size: 18,
+                        color: selected
+                            ? LazoPalette.primary
+                            : colorScheme.onSurfaceVariant,
+                        semanticLabel: selected ? 'Seleccionada' : 'No seleccionada',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
