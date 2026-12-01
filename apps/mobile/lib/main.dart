@@ -3,6 +3,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'data/local_db.dart';
 import 'data/synced_store.dart';
 import 'data/upload_queue.dart';
@@ -13,6 +14,8 @@ import 'sync/sync_client.dart';
 import 'sync/upload_worker.dart';
 import 'ui/pairing_screen.dart';
 import 'ui/status_screen.dart';
+import 'ui/update_screen.dart';
+import 'updates/mobile_updater.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,15 +31,22 @@ Future<void> main() async {
   final host = prefs.getString('host');
   final token = prefs.getString('token');
   if (host != null && token != null) {
-    pairing = PairingInfo(host: host, port: prefs.getInt('port') ?? 8765, token: token);
+    pairing = PairingInfo(
+      host: host,
+      port: prefs.getInt('port') ?? 8765,
+      token: token,
+    );
   }
 
-  runApp(FotoSyncApp(
-    queue: queue,
-    syncedStore: syncedStore,
-    pairing: pairing,
-    prefs: prefs,
-  ));
+  runApp(
+    FotoSyncApp(
+      queue: queue,
+      syncedStore: syncedStore,
+      pairing: pairing,
+      prefs: prefs,
+      updater: MobileUpdater(),
+    ),
+  );
 }
 
 class FotoSyncApp extends StatefulWidget {
@@ -44,7 +54,15 @@ class FotoSyncApp extends StatefulWidget {
   final SyncedStore syncedStore;
   final PairingInfo? pairing;
   final SharedPreferences prefs;
-  const FotoSyncApp({super.key, required this.queue, required this.syncedStore, required this.pairing, required this.prefs});
+  final MobileUpdater? updater;
+  const FotoSyncApp({
+    super.key,
+    required this.queue,
+    required this.syncedStore,
+    required this.pairing,
+    required this.prefs,
+    this.updater,
+  });
 
   @override
   State<FotoSyncApp> createState() => _FotoSyncAppState();
@@ -52,12 +70,46 @@ class FotoSyncApp extends StatefulWidget {
 
 class _FotoSyncAppState extends State<FotoSyncApp> {
   PairingInfo? _pairing;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
     _pairing = widget.pairing;
     if (_pairing != null) startSyncService();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
+  }
+
+  Future<void> _checkForUpdates() async {
+    final updater = widget.updater;
+    if (updater == null) return;
+    UpdateCheckResult? result;
+    try {
+      result = await updater.check();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || result == null || !result.isNewer) return;
+    _messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nueva versión de Lazo disponible: ${result.release.version}',
+          ),
+          duration: const Duration(seconds: 12),
+          action: SnackBarAction(label: 'Actualizar', onPressed: _openUpdates),
+        ),
+      );
+  }
+
+  Future<void> _openUpdates() async {
+    final updater = widget.updater;
+    if (updater == null) return;
+    await _navigatorKey.currentState?.push(
+      MaterialPageRoute(builder: (_) => UpdateScreen(updater: updater)),
+    );
   }
 
   Future<int> _syncNow({bool rescan = false}) async {
@@ -75,12 +127,20 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     }
     final selected = FolderSelectionStore(widget.prefs).load();
     final lastSeen = rescan ? 0 : (widget.prefs.getInt('lastSeenMs') ?? 0);
-    final observer = MediaObserver(widget.queue, lastSeen, selectedAlbumIds: selected);
+    final observer = MediaObserver(
+      widget.queue,
+      lastSeen,
+      selectedAlbumIds: selected,
+    );
     final syncedUris = await syncedStore.allUris();
     final newest = await observer.scan(syncedUris: syncedUris);
     await widget.prefs.setInt('lastSeenMs', newest);
     if (_pairing != null && !rescan) {
-      await UploadWorker(widget.queue, SyncClient(_pairing!), synced: syncedStore).runOnce();
+      await UploadWorker(
+        widget.queue,
+        SyncClient(_pairing!),
+        synced: syncedStore,
+      ).runOnce();
     }
     final pending = await widget.queue.pending();
     if (rescan && _pairing != null) {
@@ -94,6 +154,8 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
     return WithForegroundTask(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messengerKey,
+        navigatorKey: _navigatorKey,
         theme: LazoTheme.dracula,
         themeMode: ThemeMode.dark,
         home: _pairing == null
@@ -106,10 +168,13 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
                 },
                 rescanNow: () => _syncNow(rescan: true),
                 prefs: widget.prefs,
+                updater: widget.updater,
                 onPair: () async {
-                  await Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => PairingScreen(onPaired: _onPaired),
-                  ));
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PairingScreen(onPaired: _onPaired),
+                    ),
+                  );
                 },
               ),
       ),

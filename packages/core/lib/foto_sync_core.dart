@@ -5,6 +5,7 @@ export 'src/models.dart';
 export 'src/path_layout.dart';
 export 'src/protocol.dart';
 export 'src/sql_schema.dart';
+export 'src/updates.dart';
 
 /// A Calculator.
 ///

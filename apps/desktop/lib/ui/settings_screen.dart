@@ -2,13 +2,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../updates/desktop_updater.dart';
+import 'update_section.dart';
+
 class SettingsScreen extends StatefulWidget {
   final String currentPath;
   final Future<void> Function(String newPath) onSave;
+  final DesktopUpdater? updater;
   const SettingsScreen({
     super.key,
     required this.currentPath,
     required this.onSave,
+    this.updater,
   });
 
   @override
@@ -188,6 +193,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
+                if (widget.updater != null) ...[
+                  const SizedBox(height: 24),
+                  UpdateSection(updater: widget.updater!),
+                ],
               ],
             ),
           ),
