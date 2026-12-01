@@ -55,9 +55,9 @@ para descargar la versión más reciente:
 
 | Plataforma | Descarga | Instalación |
 |---|---|---|
-| Windows x64 | [Lazo para Windows](https://github.com/alejandroid80/lazo/releases/download/v1.0.0/lazo-windows-x64.zip) | Extrae el ZIP y ejecuta `lazo_desktop.exe`. Puede ser necesario instalar el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). |
-| Linux x64 | [Paquete de Lazo para Linux](https://github.com/alejandroid80/lazo/releases/download/v1.0.0/lazo-linux-x64-1.0.0-1.tar.gz) | Extrae el `.tar.gz` y ejecuta `./apps/desktop/linux/install.sh`. Después, abre Lazo desde el menú de aplicaciones. Requiere GTK 3; FFmpeg habilita las miniaturas de vídeo. |
-| Android | [APK de Lazo](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-android-1.0.1.apk) | Descarga e instala el APK. Android puede pedir permiso para instalar aplicaciones desde esa fuente. |
+| Windows x64 | [Lazo para Windows](https://github.com/alejandroid80/lazo/releases/download/v1.0.2/lazo-windows-x64.zip) | Extrae el ZIP y ejecuta `lazo_desktop.exe`. Puede ser necesario instalar el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). |
+| Linux x64 | [Paquete de Lazo para Linux](https://github.com/alejandroid80/lazo/releases/download/v1.0.2/lazo-linux-x64-1.0.2-1.tar.gz) | Extrae el `.tar.gz` y ejecuta `./apps/desktop/linux/install.sh`. Después, abre Lazo desde el menú de aplicaciones. Requiere GTK 3; FFmpeg habilita las miniaturas de vídeo. |
+| Android | [APK de Lazo](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-android-1.0.2.apk) | Descarga e instala el APK. Android puede pedir permiso para instalar aplicaciones desde esa fuente. |
 
 ## Primeros pasos
 
