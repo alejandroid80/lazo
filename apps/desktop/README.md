@@ -48,3 +48,13 @@ miniaturas de vídeo.
 Mantén el ordenador y el móvil en la misma red local durante la transferencia.
 El protocolo actual usa HTTP sin TLS, así que debe utilizarse en una red de
 confianza.
+
+## Actualizaciones
+
+La app de escritorio comprueba la última release de GitHub al arrancar y desde
+**Ajustes → Actualizaciones**. Para que una release sea instalable debe incluir
+`lazo-linux-x64-<versión>-<build>.tar.gz` (Linux) o `lazo-windows-x64.zip`
+(Windows), además del `SHA256SUMS.txt` opcional. En Linux el actualizador
+extrae el paquete, espera a que Lazo se cierre, ejecuta el `install.sh` incluido
+y vuelve a abrir la app. En Windows espera al cierre, extrae el ZIP sobre la
+carpeta del ejecutable y lo relanza.

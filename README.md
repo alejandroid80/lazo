@@ -40,6 +40,11 @@ explícita.
   una descripción y las versiones de la app y del sistema. El reporte se abre
   para que lo revises y lo envíes; no se incluyen fotos, rutas, datos de
   emparejamiento ni registros.
+- **Actualizaciones desde GitHub:** Lazo compara su versión con la última
+  release publicada al abrirse y desde Ajustes. Si hay una versión nueva,
+  descarga el instalador oficial y lo aplica: el APK en Android, el paquete de
+  Linux o el ZIP de Windows. La descarga se verifica con `SHA256SUMS.txt`
+  cuando la release lo incluye.
 - **Linux y Windows:** la aplicación de escritorio está disponible para ambas
   plataformas.
 
@@ -62,6 +67,34 @@ para descargar la versión más reciente:
 3. Instala Lazo en Android y escanea el código QR.
 4. Selecciona los álbumes o carpetas que quieras sincronizar.
 5. Mantén ambos dispositivos en la misma red local y pulsa sincronizar.
+
+## Actualizar Lazo
+
+Lazo consulta la última release del repositorio al arrancar y muestra un aviso
+si hay una versión más reciente. También puedes comprobarlo manualmente:
+
+- **Escritorio:** abre **Ajustes → Actualizaciones**. La app descarga el
+  instalador, lo aplica y se reinicia. En Linux se ejecuta el `install.sh`
+  incluido en el paquete; en Windows el ZIP se extrae sobre la carpeta actual
+  cuando Lazo se cierra.
+- **Android:** abre el menú **⋮ → Actualizaciones**. Se descarga el APK y se
+  abre el instalador del sistema. Android pedirá permiso para instalar apps
+  desde Lazo la primera vez.
+
+Para que la actualización funcione, cada release debe incluir los assets con
+estos nombres:
+
+| Plataforma | Asset |
+|---|---|
+| Android | `lazo-android-<versión>.apk` |
+| Linux x64 | `lazo-linux-x64-<versión>-<build>.tar.gz` |
+| Windows x64 | `lazo-windows-x64.zip` |
+
+Opcionalmente, `SHA256SUMS.txt` con el formato `hash  nombre-del-asset`; si
+está presente, la app comprueba la integridad de la descarga antes de instalar.
+En Android, el APK nuevo debe estar firmado con la misma clave que el
+instalado; si cambia la firma, Android rechazará la actualización y habrá que
+desinstalar y volver a instalar Lazo una vez.
 
 ## Privacidad y seguridad de red
 

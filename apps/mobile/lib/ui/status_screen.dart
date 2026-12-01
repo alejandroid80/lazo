@@ -8,11 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
+import '../updates/mobile_updater.dart';
 import 'bug_report_dialog.dart';
 import 'folders_screen.dart';
 import 'lazo_feedback.dart';
 import 'media_thumbnail.dart';
 import 'synced_cleanup_screen.dart';
+import 'update_screen.dart';
 
 class StatusScreen extends StatefulWidget {
   final UploadQueue queue;
@@ -21,6 +23,7 @@ class StatusScreen extends StatefulWidget {
   final Future<int> Function()? rescanNow;
   final VoidCallback onPair;
   final SharedPreferences prefs;
+  final MobileUpdater? updater;
   const StatusScreen({
     super.key,
     required this.queue,
@@ -29,6 +32,7 @@ class StatusScreen extends StatefulWidget {
     this.rescanNow,
     required this.onPair,
     required this.prefs,
+    this.updater,
   });
 
   @override
@@ -170,9 +174,9 @@ class _StatusScreenState extends State<StatusScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SyncedCleanupScreen(
-              synced: widget.syncedStore,
-              prefs: widget.prefs,
-            ),
+          synced: widget.syncedStore,
+          prefs: widget.prefs,
+        ),
       ),
     );
     _reload();
@@ -235,6 +239,31 @@ class _StatusScreenState extends State<StatusScreen> {
               onPressed: _openCleanup,
             ),
             IconButton(icon: const Icon(Icons.link), onPressed: widget.onPair),
+            if (widget.updater != null)
+              PopupMenuButton<String>(
+                tooltip: 'Más opciones',
+                onSelected: (value) {
+                  if (value == 'updates') {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => UpdateScreen(updater: widget.updater!),
+                      ),
+                    );
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'updates',
+                    child: Row(
+                      children: [
+                        Icon(Icons.system_update_alt),
+                        SizedBox(width: 12),
+                        Text('Actualizaciones'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
           ],
           bottom: TabBar(
             tabs: [
@@ -376,9 +405,8 @@ class _StatusScreenState extends State<StatusScreen> {
                     pendingCount == 1
                         ? 'elemento pendiente'
                         : 'elementos pendientes',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LazoPalette.foreground,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: LazoPalette.foreground),
                   ),
                 ],
               ),
@@ -387,9 +415,8 @@ class _StatusScreenState extends State<StatusScreen> {
             Text(
               'La cola ya refleja las carpetas seleccionadas.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: LazoPalette.foregroundMuted,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: LazoPalette.foregroundMuted),
             ),
           ],
         ),

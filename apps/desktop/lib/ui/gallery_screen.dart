@@ -6,6 +6,7 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 
 import '../data/album_repository.dart';
 import '../data/media_repository.dart';
+import '../updates/desktop_updater.dart';
 import 'album_screen.dart';
 import 'pairing_dialog.dart';
 import 'settings_screen.dart';
@@ -23,6 +24,7 @@ class GalleryScreen extends StatefulWidget {
   final String? libraryPath;
   final Future<void> Function(String newPath)? onChangeLibrary;
   final VideoPlaybackEngine Function()? videoPlaybackFactory;
+  final DesktopUpdater? updater;
   const GalleryScreen({
     super.key,
     required this.media,
@@ -32,6 +34,7 @@ class GalleryScreen extends StatefulWidget {
     this.libraryPath,
     this.onChangeLibrary,
     this.videoPlaybackFactory,
+    this.updater,
   });
 
   @override
@@ -58,6 +61,46 @@ class _GalleryScreenState extends State<GalleryScreen> {
   void initState() {
     super.initState();
     _reload();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdates());
+  }
+
+  Future<void> _checkUpdates() async {
+    final updater = widget.updater;
+    if (updater == null) return;
+    UpdateCheckResult? result;
+    try {
+      result = await updater.check();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || result == null || !result.isNewer) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Nueva versión de Lazo disponible: ${result.release.version}',
+          ),
+          duration: const Duration(seconds: 12),
+          action: SnackBarAction(label: 'Ver', onPressed: _openSettings),
+        ),
+      );
+  }
+
+  Future<void> _openSettings() async {
+    final path = widget.libraryPath;
+    final onSave = widget.onChangeLibrary;
+    if (path == null || onSave == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          currentPath: path,
+          onSave: onSave,
+          updater: widget.updater,
+        ),
+      ),
+    );
   }
 
   @override
@@ -267,14 +310,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   IconButton(
                     icon: const Icon(Icons.settings),
                     tooltip: 'Ajustes',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => SettingsScreen(
-                          currentPath: widget.libraryPath!,
-                          onSave: widget.onChangeLibrary!,
-                        ),
-                      ),
-                    ),
+                    onPressed: _openSettings,
                   ),
               ],
       ),
