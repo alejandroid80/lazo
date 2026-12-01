@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:foto_sync_core/foto_sync_core.dart';
@@ -13,6 +11,7 @@ import '../media/folder_selection.dart';
 import 'bug_report_dialog.dart';
 import 'folders_screen.dart';
 import 'lazo_feedback.dart';
+import 'media_thumbnail.dart';
 import 'synced_cleanup_screen.dart';
 
 class StatusScreen extends StatefulWidget {
@@ -403,7 +402,7 @@ class _StatusScreenState extends State<StatusScreen> {
   }
 }
 
-class _MediaTile extends StatefulWidget {
+class _MediaTile extends StatelessWidget {
   final String? assetId;
   final String? localUri;
   final String title;
@@ -420,60 +419,13 @@ class _MediaTile extends StatefulWidget {
   });
 
   @override
-  State<_MediaTile> createState() => _MediaTileState();
-}
-
-class _MediaTileState extends State<_MediaTile> {
-  late Future<Uint8List?> _thumbFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _thumbFuture = _loadThumb();
-  }
-
-  @override
-  void didUpdateWidget(covariant _MediaTile oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.assetId != widget.assetId ||
-        oldWidget.localUri != widget.localUri) {
-      _thumbFuture = _loadThumb();
-    }
-  }
-
-  Future<Uint8List?> _loadThumb() async {
-    final id = widget.assetId;
-    if (id != null && id.isNotEmpty) {
-      try {
-        final asset = await AssetEntity.fromId(id);
-        if (asset != null) {
-          final data = await asset.thumbnailDataWithSize(
-            const ThumbnailSize.square(300),
-          );
-          if (data != null) return data;
-        }
-      } catch (_) {}
-    }
-    final uri = widget.localUri;
-    if (uri != null && uri.isNotEmpty) {
-      try {
-        final file = File.fromUri(Uri.parse(uri));
-        if (await file.exists()) {
-          return await file.readAsBytes();
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final icon = widget.synced ? Icons.cloud_outlined : Icons.cloud_off;
-    final iconColor = widget.synced
+    final icon = synced ? Icons.cloud_outlined : Icons.cloud_off;
+    final iconColor = synced
         ? LazoPalette.success
-        : (widget.isError ? LazoPalette.error : colorScheme.primary);
-    final label = widget.synced ? 'Sincronizada con el PC' : 'No sincronizada';
+        : (isError ? LazoPalette.error : colorScheme.primary);
+    final label = synced ? 'Sincronizada con el PC' : 'No sincronizada';
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -483,26 +435,7 @@ class _MediaTileState extends State<_MediaTile> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                FutureBuilder<Uint8List?>(
-                  future: _thumbFuture,
-                  builder: (context, snapshot) {
-                    final data = snapshot.data;
-                    if (data != null) {
-                      return Image.memory(data, fit: BoxFit.cover);
-                    }
-                    return Container(
-                      color: colorScheme.surfaceContainerHigh,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        snapshot.connectionState == ConnectionState.waiting
-                            ? Icons.image_outlined
-                            : Icons.broken_image_outlined,
-                        color: colorScheme.onSurfaceVariant,
-                        size: 32,
-                      ),
-                    );
-                  },
-                ),
+                MediaThumbnail(assetId: assetId, localUri: localUri),
                 Positioned(
                   top: 4,
                   right: 4,
@@ -526,7 +459,7 @@ class _MediaTileState extends State<_MediaTile> {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
             child: Text(
-              widget.title,
+              title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium
@@ -536,11 +469,11 @@ class _MediaTileState extends State<_MediaTile> {
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
             child: Text(
-              widget.subtitle,
+              subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: widget.isError
+                color: isError
                     ? colorScheme.error
                     : colorScheme.onSurfaceVariant,
               ),

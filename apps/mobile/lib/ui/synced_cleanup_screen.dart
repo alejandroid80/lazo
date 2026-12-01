@@ -3,6 +3,7 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:photo_manager/photo_manager.dart';
 import '../data/synced_store.dart';
 import 'lazo_feedback.dart';
+import 'media_thumbnail.dart';
 
 class SyncedCleanupScreen extends StatefulWidget {
   final SyncedStore synced;
@@ -148,6 +149,18 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
                           final checked = _selectedUris.contains(uri);
                           return CheckboxListTile(
                             value: checked,
+                            secondary: SizedBox(
+                              width: 56,
+                              height: 56,
+                              child: MediaThumbnail(
+                                assetId: item['asset_id'] as String?,
+                                localUri: uri,
+                                size: 160,
+                                borderRadius: BorderRadius.circular(8),
+                                placeholderIconSize: 24,
+                              ),
+                            ),
+                            controlAffinity: ListTileControlAffinity.trailing,
                             title: Text(title),
                             subtitle: Text(item['sha256'] as String),
                             onChanged: _deleting

@@ -9,6 +9,7 @@ import 'package:foto_sync_core/foto_sync_core.dart';
 import 'package:foto_sync_mobile/data/local_db.dart';
 import 'package:foto_sync_mobile/data/synced_store.dart';
 import 'package:foto_sync_mobile/data/upload_queue.dart';
+import 'package:foto_sync_mobile/ui/media_thumbnail.dart';
 import 'package:foto_sync_mobile/ui/status_screen.dart';
 import 'package:foto_sync_mobile/ui/synced_cleanup_screen.dart';
 
@@ -170,6 +171,8 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pump();
+
+      expect(find.byType(MediaThumbnail), findsOneWidget);
 
       await tester.tap(find.text('Borrar seleccionadas (1)'));
       await tester.pumpAndSettle();
