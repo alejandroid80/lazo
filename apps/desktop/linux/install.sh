@@ -74,3 +74,7 @@ printf 'Installed desktop launcher: %s\n' "$desktop_file"
 if ! command -v ffmpeg >/dev/null 2>&1; then
   printf 'Note: install FFmpeg to enable video thumbnails.\n' >&2
 fi
+if command -v ldconfig >/dev/null 2>&1 &&
+  ! ldconfig -p 2>/dev/null | grep -q 'libmpv\.so'; then
+  printf 'Note: install libmpv to enable integrated video playback.\n' >&2
+fi

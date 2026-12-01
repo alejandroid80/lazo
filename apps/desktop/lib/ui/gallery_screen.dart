@@ -11,6 +11,7 @@ import 'pairing_dialog.dart';
 import 'settings_screen.dart';
 import 'system_open.dart';
 import 'thumbnail_cache.dart';
+import 'video_player_view.dart';
 
 enum _NavSection { all, favorites, album, yearMonth }
 
@@ -21,6 +22,7 @@ class GalleryScreen extends StatefulWidget {
   final PairingInfo? pairing;
   final String? libraryPath;
   final Future<void> Function(String newPath)? onChangeLibrary;
+  final VideoPlaybackEngine Function()? videoPlaybackFactory;
   const GalleryScreen({
     super.key,
     required this.media,
@@ -29,6 +31,7 @@ class GalleryScreen extends StatefulWidget {
     this.pairing,
     this.libraryPath,
     this.onChangeLibrary,
+    this.videoPlaybackFactory,
   });
 
   @override
@@ -715,6 +718,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
           initialIndex: index,
           media: widget.media,
           cache: widget.cache,
+          videoPlaybackFactory: widget.videoPlaybackFactory,
         ),
       ),
     );
@@ -831,6 +835,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
         : <MediaItem>[item];
     switch (selected) {
       case 'open':
+        if (item.mime.startsWith('video/')) {
+          final index = _items.indexWhere(
+            (candidate) => candidate.sha256 == item.sha256,
+          );
+          if (index >= 0) {
+            await _openViewer(index);
+            break;
+          }
+        }
         final ok = await SystemOpen.open(path);
         if (!ok && context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -963,11 +976,13 @@ class _PhotoViewerScreen extends StatefulWidget {
   final int initialIndex;
   final MediaRepository media;
   final ThumbnailCache cache;
+  final VideoPlaybackEngine Function()? videoPlaybackFactory;
   const _PhotoViewerScreen({
     required this.items,
     required this.initialIndex,
     required this.media,
     required this.cache,
+    this.videoPlaybackFactory,
   });
 
   @override
@@ -1025,21 +1040,27 @@ class _PhotoViewerScreenState extends State<_PhotoViewerScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: InteractiveViewer(
-                minScale: 1,
-                maxScale: 5,
-                child: Image.file(
-                  File(path),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: Theme.of(context).colorScheme.error,
-                      size: 64,
+              child: item.mime.startsWith('video/')
+                  ? VideoPlayerView(
+                      key: ValueKey(item.sha256),
+                      path: path,
+                      engineFactory: widget.videoPlaybackFactory,
+                    )
+                  : InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 5,
+                      child: Image.file(
+                        File(path),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            color: Theme.of(context).colorScheme.error,
+                            size: 64,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
             if (_index > 0)
               Positioned(

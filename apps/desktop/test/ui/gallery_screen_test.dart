@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:foto_sync_desktop/ui/album_screen.dart';
 import 'package:foto_sync_desktop/ui/gallery_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:foto_sync_desktop/ui/thumbnail_cache.dart';
+import 'package:foto_sync_desktop/ui/video_player_view.dart';
 
 /// Cada test usa su propia BD en un directorio temporal: ':memory:' se
 /// reutiliza entre aperturas y el segundo test veía los datos del primero.
@@ -96,6 +98,56 @@ void main() {
     await tester.runAsync(fixture.dispose);
   });
 
+  testWidgets('al abrir un vídeo desde la galería se muestra el reproductor', (
+    tester,
+  ) async {
+    final fixture = await setUpFixture(tester);
+    final item = MediaItem(
+      sha256: 'video-hash',
+      originalName: 'clip.mp4',
+      relativePath: 'media/2026/01/clip.mp4',
+      mime: 'video/mp4',
+      size: 12,
+      durationMs: 20000,
+      takenAt: 100,
+      importedAt: 200,
+    );
+    final engine = _FakeVideoPlaybackEngine();
+
+    await tester.runAsync(() async {
+      await fixture.media.insert(item);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GalleryScreen(
+            media: fixture.media,
+            albums: fixture.albums,
+            cache: fixture.cache,
+            videoPlaybackFactory: () => engine,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+
+    await tester.tap(find.text('clip.mp4'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(engine.openedPath, fixture.media.absolutePath(item));
+    expect(find.byTooltip('Pausar'), findsOneWidget);
+    expect(find.text('00:20'), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.runAsync(fixture.dispose);
+  });
+
   testWidgets('la lista de álbumes abre el álbum seleccionado', (tester) async {
     final fixture = await setUpFixture(tester);
     await tester.runAsync(() async {
@@ -175,4 +227,60 @@ void main() {
 
     await tester.runAsync(fixture.dispose);
   });
+}
+
+class _FakeVideoPlaybackEngine implements VideoPlaybackEngine {
+  final _playing = StreamController<bool>.broadcast();
+  final _position = StreamController<Duration>.broadcast();
+  final _duration = StreamController<Duration>.broadcast();
+  final _errors = StreamController<String>.broadcast();
+
+  String? openedPath;
+
+  @override
+  bool get isPlaying => true;
+
+  @override
+  Duration get position => Duration.zero;
+
+  @override
+  Duration get duration => const Duration(seconds: 20);
+
+  @override
+  Widget get surface =>
+      const ColoredBox(key: Key('gallery-video-surface'), color: Colors.black);
+
+  @override
+  Stream<bool> get playingStream => _playing.stream;
+
+  @override
+  Stream<Duration> get positionStream => _position.stream;
+
+  @override
+  Stream<Duration> get durationStream => _duration.stream;
+
+  @override
+  Stream<String> get errorStream => _errors.stream;
+
+  @override
+  Future<void> open(String path) async {
+    openedPath = path;
+  }
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {}
+
+  @override
+  Future<void> dispose() async {
+    await _playing.close();
+    await _position.close();
+    await _duration.close();
+    await _errors.close();
+  }
 }

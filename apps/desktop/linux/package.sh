@@ -47,8 +47,8 @@ Lazo para Linux x64
 3. Abre Lazo desde el menú de aplicaciones.
 
 El instalador configura la aplicación y el icono para el usuario actual.
-Requiere GTK 3. FFmpeg debe estar disponible en PATH para crear miniaturas
-de vídeos.
+Requiere GTK 3 y libmpv para reproducir vídeos. FFmpeg debe estar disponible
+en PATH para crear miniaturas de vídeos.
 EOF
 chmod +x "$package_root/apps/desktop/linux/install.sh"
 
