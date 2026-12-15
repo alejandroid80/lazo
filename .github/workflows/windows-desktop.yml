@@ -15,7 +15,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
@@ -48,7 +48,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "build/windows" | Out-Null
           Compress-Archive -Path "$releaseDir/*" -DestinationPath $archive -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lazo-windows-x64
           path: apps/desktop/build/windows/lazo-windows-x64.zip
