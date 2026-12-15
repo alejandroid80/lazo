@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_desktop/data/database.dart';
-import 'package:foto_sync_desktop/data/media_repository.dart';
-import 'package:foto_sync_desktop/sync/sync_server.dart';
-import 'package:foto_sync_desktop/sync/upload_manager.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_desktop/data/database.dart';
+import 'package:lazo_desktop/data/media_repository.dart';
+import 'package:lazo_desktop/sync/sync_server.dart';
+import 'package:lazo_desktop/sync/upload_manager.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -38,7 +38,7 @@ void main() {
       await res.transform(utf8.decoder).join(),
     ) as Map<String, Object?>;
     expect(res.statusCode, 200);
-    expect(body['app'], 'fotosync');
+    expect(body['app'], 'lazo');
     expect(body['version'], 1);
     await server.stop();
     client.close();

@@ -1,7 +1,7 @@
-# Task 9 Completion Report - FotoSync
+# Task 9 Completion Report - Lazo
 
 ## Overview
-Implemented **Task 9: Escritorio — galería, álbumes, favoritos, búsqueda y miniaturas** for the FotoSync desktop application.
+Implemented **Task 9: Escritorio — galería, álbumes, favoritos, búsqueda y miniaturas** for the Lazo desktop application.
 
 ## Files Created
 - `apps/desktop/lib/ui/thumbnail_cache.dart` - Thumbnail cache class that generates 256x256 image thumbnails and video placeholders

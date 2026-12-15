@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_desktop/ui/settings_screen.dart';
-import 'package:foto_sync_desktop/updates/desktop_updater.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_desktop/ui/settings_screen.dart';
+import 'package:lazo_desktop/updates/desktop_updater.dart';
 
 class _FakeDesktopUpdater extends DesktopUpdater {
   _FakeDesktopUpdater(this.result)

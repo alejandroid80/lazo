@@ -1,4 +1,4 @@
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class AppDatabase {

@@ -20,7 +20,7 @@
 - Create `apps/mobile/test/support/bug_report_test.dart`: verify issue target, title, URL encoding, and report body.
 - Create `apps/mobile/test/ui/bug_report_dialog_test.dart`: verify required input, URL launch, and recoverable launch failure.
 - Modify `apps/mobile/test/widget_test.dart`: replace the old diagnostic-dialog expectation with the report-dialog action.
-- Create `apps/mobile/test/main_test.dart`: verify the production `FotoSyncApp` builds its `MaterialApp` with the debug banner disabled.
+- Create `apps/mobile/test/main_test.dart`: verify the production `LazoApp` builds its `MaterialApp` with the debug banner disabled.
 
 ## Task 1: Build and test the privacy-limited issue URL
 
@@ -34,7 +34,7 @@ Create `apps/mobile/test/support/bug_report_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/support/bug_report.dart';
+import 'package:lazo_mobile/support/bug_report.dart';
 
 void main() {
   test('builds a prefilled issue URL with only the report and versions', () {
@@ -118,7 +118,7 @@ Create `apps/mobile/test/ui/bug_report_dialog_test.dart` with these three cases:
 ```dart
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/ui/bug_report_dialog.dart';
+import 'package:lazo_mobile/ui/bug_report_dialog.dart';
 
 Future<void> pumpReportDialog(
   WidgetTester tester,
@@ -319,10 +319,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/data/local_db.dart';
-import 'package:foto_sync_mobile/data/synced_store.dart';
-import 'package:foto_sync_mobile/data/upload_queue.dart';
-import 'package:foto_sync_mobile/main.dart';
+import 'package:lazo_mobile/data/local_db.dart';
+import 'package:lazo_mobile/data/synced_store.dart';
+import 'package:lazo_mobile/data/upload_queue.dart';
+import 'package:lazo_mobile/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -342,7 +342,7 @@ void main() {
       directory = await Directory.systemTemp.createTemp('lazo_main_test_');
       database = await LocalDb(directory.path).open();
       await tester.pumpWidget(
-        FotoSyncApp(
+        LazoApp(
           queue: UploadQueue(database),
           syncedStore: SyncedStore(database),
           pairing: null,

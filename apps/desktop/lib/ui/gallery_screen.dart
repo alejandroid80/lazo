@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 
 import '../data/album_repository.dart';
 import '../data/media_repository.dart';
@@ -237,7 +237,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset(
-                    'packages/foto_sync_core/assets/lazo-icon.png',
+                    'packages/lazo_core/assets/lazo-icon.png',
                     height: 42,
                     fit: BoxFit.contain,
                     semanticLabel: 'Lazo',

@@ -1,4 +1,4 @@
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -8,7 +8,7 @@ class LocalDb {
 
   Future<Database> open({bool singleInstance = true}) async {
     return openDatabase(
-      p.join(path, 'fotosync_queue.sqlite'),
+      p.join(path, 'lazo_queue.sqlite'),
       version: 4,
       singleInstance: singleInstance,
       onCreate: (db, version) async {

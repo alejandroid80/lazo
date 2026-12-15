@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart' show Brightness;
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 
 void main() {
   test('Lazo uses Dracula colors in a Material 3 dark theme', () {

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/updates/mobile_updater.dart';
+import 'package:lazo_mobile/updates/mobile_updater.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

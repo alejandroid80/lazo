@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/ui/bug_report_dialog.dart';
+import 'package:lazo_mobile/ui/bug_report_dialog.dart';
 
 Future<void> pumpReportDialog(
   WidgetTester tester,

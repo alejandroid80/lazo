@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/data/local_db.dart';
-import 'package:foto_sync_mobile/data/synced_store.dart';
-import 'package:foto_sync_mobile/data/upload_queue.dart';
-import 'package:foto_sync_mobile/main.dart';
+import 'package:lazo_mobile/data/local_db.dart';
+import 'package:lazo_mobile/data/synced_store.dart';
+import 'package:lazo_mobile/data/upload_queue.dart';
+import 'package:lazo_mobile/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -25,7 +25,7 @@ void main() {
       directory = await Directory.systemTemp.createTemp('lazo_main_test_');
       database = await LocalDb(directory.path).open();
       await tester.pumpWidget(
-        FotoSyncApp(
+        LazoApp(
           queue: UploadQueue(database),
           syncedStore: SyncedStore(database),
           pairing: null,

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:io';
 
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
@@ -75,7 +75,7 @@ class SyncServer {
       };
 
   Future<Response> _health(Request request) async {
-    final body = HealthResponse('fotosync', protocolVersion, deviceName);
+    final body = HealthResponse('lazo', protocolVersion, deviceName);
     return Response.ok(
       jsonEncode(body.toJson()),
       headers: {'Content-Type': 'application/json'},

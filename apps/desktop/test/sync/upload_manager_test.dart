@@ -4,10 +4,10 @@ import 'dart:io';
 // ignore: depend_on_referenced_packages
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_desktop/data/database.dart';
-import 'package:foto_sync_desktop/data/media_repository.dart';
-import 'package:foto_sync_desktop/sync/upload_manager.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_desktop/data/database.dart';
+import 'package:lazo_desktop/data/media_repository.dart';
+import 'package:lazo_desktop/sync/upload_manager.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

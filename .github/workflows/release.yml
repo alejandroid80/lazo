@@ -1,0 +1,206 @@
+name: Release builds
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release (ej. v1.0.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - id: ver
+        shell: bash
+        run: |
+          tag="${{ github.event.release.tag_name || inputs.tag }}"
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag version=$version"
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: apps/mobile
+        run: flutter test
+
+      - name: Build Android APK
+        working-directory: apps/mobile
+        run: flutter build apk --release
+
+      - name: Package APK
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk \
+            "dist/lazo-android-${{ needs.version.outputs.version }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lazo-android
+          path: dist/lazo-android-${{ needs.version.outputs.version }}.apk
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libmimalloc-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        working-directory: apps/desktop
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: apps/desktop
+        run: flutter test
+
+      - name: Build Linux release
+        working-directory: apps/desktop
+        run: flutter build linux --release
+
+      - name: Package Linux tarball
+        shell: bash
+        run: |
+          version="${{ needs.version.outputs.version }}"
+          pkg="lazo-linux-x64-${version}-1"
+          root="dist/${pkg}"
+          mkdir -p "$root/apps/desktop/linux" "$root/apps/desktop/build/linux/x64/release"
+          cp -a apps/desktop/build/linux/x64/release/bundle "$root/apps/desktop/build/linux/x64/release/bundle"
+          cp -a apps/desktop/linux/install.sh "$root/apps/desktop/linux/install.sh"
+          chmod +x "$root/apps/desktop/linux/install.sh"
+          cp -a assets "$root/assets"
+          cat > "$root/README.txt" <<EOF
+          Lazo ${version} (Linux x64)
+
+          1. Extrae este paquete.
+          2. Ejecuta ./apps/desktop/linux/install.sh
+          3. Abre Lazo desde el menú de aplicaciones.
+
+          Requisitos: GTK 3. FFmpeg habilita las miniaturas de vídeo. libmpv habilita la reproducción integrada.
+          EOF
+          mkdir -p dist
+          tar -C dist -czf "dist/${pkg}.tar.gz" "$pkg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lazo-linux
+          path: dist/lazo-linux-x64-${{ needs.version.outputs.version }}-1.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get dependencies
+        working-directory: apps/desktop
+        run: flutter pub get
+
+      - name: Run tests
+        working-directory: apps/desktop
+        run: flutter test
+
+      - name: Build Windows release
+        working-directory: apps/desktop
+        run: flutter build windows --release
+
+      - name: Package Windows zip
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          $executable = Join-Path $releaseDir "lazo_desktop.exe"
+          if (-not (Test-Path $executable)) {
+            throw "Windows release executable not found: $executable"
+          }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "dist/lazo-windows-x64.zip" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lazo-windows
+          path: apps/desktop/dist/lazo-windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [version, android, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Collect assets
+        shell: bash
+        run: |
+          mkdir -p upload
+          find dist -type f \( -name '*.apk' -o -name '*.tar.gz' -o -name '*.zip' \) -exec cp {} upload/ \;
+          cd upload
+          sha256sum * > SHA256SUMS.txt
+          echo "== assets =="
+          ls -lh
+          echo "== sha256 =="
+          cat SHA256SUMS.txt
+
+      - name: Upload assets to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          gh release upload "${{ needs.version.outputs.tag }}" upload/* --clobber

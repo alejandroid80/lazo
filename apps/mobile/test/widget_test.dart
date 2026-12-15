@@ -5,13 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_mobile/data/local_db.dart';
-import 'package:foto_sync_mobile/data/synced_store.dart';
-import 'package:foto_sync_mobile/data/upload_queue.dart';
-import 'package:foto_sync_mobile/ui/media_thumbnail.dart';
-import 'package:foto_sync_mobile/ui/status_screen.dart';
-import 'package:foto_sync_mobile/ui/synced_cleanup_screen.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_mobile/data/local_db.dart';
+import 'package:lazo_mobile/data/synced_store.dart';
+import 'package:lazo_mobile/data/upload_queue.dart';
+import 'package:lazo_mobile/ui/media_thumbnail.dart';
+import 'package:lazo_mobile/ui/status_screen.dart';
+import 'package:lazo_mobile/ui/synced_cleanup_screen.dart';
 
 void main() {
   setUpAll(() {

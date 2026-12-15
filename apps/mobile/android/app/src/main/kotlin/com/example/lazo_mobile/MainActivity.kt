@@ -1,4 +1,4 @@
-package com.example.foto_sync_mobile
+package com.example.lazo_mobile
 
 import android.content.Intent
 import android.net.Uri

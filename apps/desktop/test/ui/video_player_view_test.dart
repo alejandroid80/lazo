@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_desktop/ui/video_player_view.dart';
+import 'package:lazo_desktop/ui/video_player_view.dart';
 
 class _FakeVideoPlaybackEngine implements VideoPlaybackEngine {
   final _playing = StreamController<bool>.broadcast();

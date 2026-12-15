@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 
 void main() {
   test('CheckRequest serialize con claves del protocolo', () {
@@ -30,7 +30,7 @@ void main() {
   test('PairingInfo genera y parsea la URI del QR', () {
     const info = PairingInfo(host: '192.168.1.7', port: 8080, token: 'tok');
     final raw = info.toString();
-    expect(raw, contains('fotosync://192.168.1.7:8080/pair'));
+    expect(raw, contains('lazo://192.168.1.7:8080/pair'));
     expect(raw, contains('t=tok'));
     final parsed = PairingInfo.parse(raw);
     expect(parsed.host, '192.168.1.7');

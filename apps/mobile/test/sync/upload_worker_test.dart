@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_mobile/data/local_db.dart';
-import 'package:foto_sync_mobile/data/upload_queue.dart';
-import 'package:foto_sync_mobile/sync/sync_client.dart';
-import 'package:foto_sync_mobile/sync/upload_worker.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_mobile/data/local_db.dart';
+import 'package:lazo_mobile/data/upload_queue.dart';
+import 'package:lazo_mobile/sync/sync_client.dart';
+import 'package:lazo_mobile/sync/upload_worker.dart';
 
 class _FakeClient extends SyncClient {
   final List<int> received = [];

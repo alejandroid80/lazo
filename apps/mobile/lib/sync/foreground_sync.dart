@@ -1,7 +1,7 @@
 import 'dart:io' show Directory;
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -83,7 +83,7 @@ class SyncTaskHandler extends TaskHandler {
 Future<void> initForegroundTask() async {
   FlutterForegroundTask.init(
     androidNotificationOptions: AndroidNotificationOptions(
-      channelId: 'fotosync_sync',
+      channelId: 'lazo_sync',
       channelName: 'Sincronización de fotos',
       channelDescription: 'Estado de la sincronización con el ordenador',
       channelImportance: NotificationChannelImportance.LOW,

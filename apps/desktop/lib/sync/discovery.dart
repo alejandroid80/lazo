@@ -9,7 +9,7 @@ class DiscoveryService {
   Future<void> start(int port) async {
     final service = BonsoirService(
       name: 'Lazo $deviceName',
-      type: '_fotosync._tcp',
+      type: '_lazo._tcp',
       port: port,
       attributes: {'device': deviceName, 'v': '1'},
     );

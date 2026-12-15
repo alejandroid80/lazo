@@ -261,7 +261,7 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  foto_sync_core:
+  lazo_core:
     dependency: "direct main"
     description:
       path: "../../packages/core"

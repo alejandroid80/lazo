@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_desktop/ui/thumbnail_cache.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_desktop/ui/thumbnail_cache.dart';
 import 'package:image/image.dart' as img;
 
 String? _ffmpegSkipReason() {

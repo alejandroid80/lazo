@@ -96,7 +96,7 @@ class PairingInfo {
   const PairingInfo({required this.host, required this.port, required this.token});
 
   Uri get uri => Uri(
-        scheme: 'fotosync',
+        scheme: 'lazo',
         host: host,
         port: port,
         path: '/pair',
@@ -117,7 +117,7 @@ class PairingInfo {
   factory PairingInfo.parse(String raw) {
     final uri = Uri.parse(raw.trim());
     final token = uri.queryParameters['t'] ?? '';
-    if (uri.scheme != 'fotosync' ||
+    if (uri.scheme != 'lazo' ||
         uri.path != '/pair' ||
         uri.host.isEmpty ||
         uri.port <= 0 ||

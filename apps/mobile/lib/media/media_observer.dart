@@ -1,4 +1,4 @@
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../data/upload_queue.dart';

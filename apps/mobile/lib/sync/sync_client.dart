@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:http/http.dart' as http;
 
 class SyncClient {

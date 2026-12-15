@@ -1,4 +1,4 @@
-import 'package:foto_sync_mobile/media/folder_selection.dart';
+import 'package:lazo_mobile/media/folder_selection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 

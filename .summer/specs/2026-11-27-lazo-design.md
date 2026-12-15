@@ -1,8 +1,8 @@
-# Especificación de diseño: FotoSync
+# Especificación de diseño: Lazo
 
 - **Fecha**: 2026-11-27
 - **Estado**: aprobado por el usuario, pendiente de plan de implementación
-- **Proyecto**: `foto-sync`
+- **Proyecto**: `lazo`
 
 ## 1. Contexto y objetivo
 
@@ -39,7 +39,7 @@ Decisiones confirmadas con el usuario:
 Mono-repo con tres paquetes Flutter/Dart:
 
 ```
-foto-sync/
+lazo/
   packages/core/     # compartido por ambas apps
   apps/desktop/      # Flutter Linux
   apps/mobile/       # Flutter Android
@@ -63,8 +63,8 @@ Responsabilidad: galería, biblioteca en disco y extremo servidor de la sincroni
 | `GalleryScreen` | Rejilla de miniaturas, filtros por álbum/favorito, búsqueda | `MediaRepository`, `ThumbnailCache` |
 | `AlbumScreen` | Crear/renombrar/borrar álbumes, añadir y quitar fotos | `AlbumRepository` |
 | `SyncServer` | Servidor HTTP `shelf`, validación de token, endpoints de subida | `UploadManager`, `MediaRepository` |
-| `DiscoveryService` | Publica `_fotosync._tcp` por mDNS con IP, puerto y nombre | `SyncServer` |
-| `PairingDialog` | Muestra el QR con `fotosync://pair?h=...&p=...&t=...` | `DiscoveryService` |
+| `DiscoveryService` | Publica `_lazo._tcp` por mDNS con IP, puerto y nombre | `SyncServer` |
+| `PairingDialog` | Muestra el QR con `lazo://pair?h=...&p=...&t=...` | `DiscoveryService` |
 | `UploadManager` | Sesiones de subida por `uploadId`, ensamblado de chunks, verificación de hash | `PathLayout`, `MediaRepository` |
 | `MediaRepository` | Acceso a SQLite: indexar, consultar, favoritos, búsqueda | `database.dart` (drift) |
 | `AlbumRepository` | Operaciones CRUD de álbumes y pertenencia | `database.dart` (drift) |
@@ -92,7 +92,7 @@ HTTP/1.1 sobre la LAN. Autenticación con `Authorization: Bearer <token>` en tod
 
 | Método y ruta | Cuerpo / parámetros | Respuesta |
 | --- | --- | --- |
-| `GET /api/health` | — | `{ "app": "fotosync", "version": 1, "deviceName": string }` |
+| `GET /api/health` | — | `{ "app": "lazo", "version": 1, "deviceName": string }` |
 | `POST /api/media/check` | `{ sha256, size, originalName, mime, takenAt }` | `{ status: "exists" }` o `{ status: "needed", uploadId: string }` |
 | `POST /api/media/upload/{uploadId}/chunk/{index}` | bytes del chunk (1 MiB salvo el último, que puede ser menor) | `{ received: index, nextExpected: index + 1 }` |
 | `POST /api/media/upload/{uploadId}/complete` | — | `{ status: "ok", mediaId: int }` |

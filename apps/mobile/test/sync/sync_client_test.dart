@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_mobile/sync/sync_client.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_mobile/sync/sync_client.dart';
 
 void main() {
   test('SyncClient envía el token y parsea check', () async {
@@ -56,7 +56,7 @@ void main() {
   });
 
   test('PairingInfo.parse acepta la URI escaneada', () {
-    final info = PairingInfo.parse('fotosync://192.168.1.7:8080/pair?t=tok');
+    final info = PairingInfo.parse('lazo://192.168.1.7:8080/pair?t=tok');
     expect(info.host, '192.168.1.7');
     expect(info.port, 8080);
     expect(info.token, 'tok');

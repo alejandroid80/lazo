@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -23,23 +23,23 @@ Future<void> main() async {
   final fallback = '${docsDir.path}/SincronizarFotos';
   final store = SettingsStore(supportDir);
   final settings = await store.load(fallback);
-  runApp(FotoSyncApp(store: store, initialSettings: settings));
+  runApp(LazoApp(store: store, initialSettings: settings));
 }
 
-class FotoSyncApp extends StatefulWidget {
+class LazoApp extends StatefulWidget {
   final SettingsStore store;
   final AppSettings initialSettings;
-  const FotoSyncApp({
+  const LazoApp({
     super.key,
     required this.store,
     required this.initialSettings,
   });
 
   @override
-  State<FotoSyncApp> createState() => _FotoSyncAppState();
+  State<LazoApp> createState() => _LazoAppState();
 }
 
-class _FotoSyncAppState extends State<FotoSyncApp> {
+class _LazoAppState extends State<LazoApp> {
   late AppSettings _settings;
   Database? _db;
   MediaRepository? _media;
@@ -90,7 +90,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
       final cache = ThumbnailCache(layout);
 
       final token =
-          Platform.environment['FOTOSYNC_TOKEN'] ?? 'cambia-este-token';
+          Platform.environment['LAZO_TOKEN'] ?? 'cambia-este-token';
       final deviceName = Platform.localHostname;
       SyncServer server;
       int port;
@@ -102,7 +102,7 @@ class _FotoSyncAppState extends State<FotoSyncApp> {
         server = SyncServer(uploads, token: token, deviceName: deviceName);
         port = await server.start(
           port:
-              int.tryParse(Platform.environment['FOTOSYNC_PORT'] ?? '') ?? 8765,
+              int.tryParse(Platform.environment['LAZO_PORT'] ?? '') ?? 8765,
         );
       }
 

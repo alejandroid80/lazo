@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:foto_sync_mobile/sync/sync_client.dart';
+import 'package:lazo_mobile/sync/sync_client.dart';
 import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 
 class UploadWorker {
   static const int chunkSize = 1024 * 1024;

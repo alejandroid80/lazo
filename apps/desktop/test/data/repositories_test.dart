@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_desktop/data/database.dart';
-import 'package:foto_sync_desktop/data/album_repository.dart';
-import 'package:foto_sync_desktop/data/media_repository.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_desktop/data/database.dart';
+import 'package:lazo_desktop/data/album_repository.dart';
+import 'package:lazo_desktop/data/media_repository.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

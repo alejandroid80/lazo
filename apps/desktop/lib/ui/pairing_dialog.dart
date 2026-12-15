@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class PairingDialog extends StatelessWidget {

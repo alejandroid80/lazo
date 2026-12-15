@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foto_sync_mobile/support/bug_report.dart';
+import 'package:lazo_mobile/support/bug_report.dart';
 
 void main() {
   test('builds a prefilled issue URL with only the report and versions', () {

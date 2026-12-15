@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:foto_sync_core/foto_sync_core.dart';
+import 'package:lazo_core/lazo_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,7 +39,7 @@ Future<void> main() async {
   }
 
   runApp(
-    FotoSyncApp(
+    LazoApp(
       queue: queue,
       syncedStore: syncedStore,
       pairing: pairing,
@@ -49,13 +49,13 @@ Future<void> main() async {
   );
 }
 
-class FotoSyncApp extends StatefulWidget {
+class LazoApp extends StatefulWidget {
   final UploadQueue queue;
   final SyncedStore syncedStore;
   final PairingInfo? pairing;
   final SharedPreferences prefs;
   final MobileUpdater? updater;
-  const FotoSyncApp({
+  const LazoApp({
     super.key,
     required this.queue,
     required this.syncedStore,
@@ -65,10 +65,10 @@ class FotoSyncApp extends StatefulWidget {
   });
 
   @override
-  State<FotoSyncApp> createState() => _FotoSyncAppState();
+  State<LazoApp> createState() => _LazoAppState();
 }
 
-class _FotoSyncAppState extends State<FotoSyncApp> {
+class _LazoAppState extends State<LazoApp> {
   PairingInfo? _pairing;
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _navigatorKey = GlobalKey<NavigatorState>();

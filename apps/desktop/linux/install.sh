@@ -59,7 +59,7 @@ Exec="$install_dir/lazo_desktop"
 Icon=lazo
 Terminal=false
 Categories=Graphics;Utility;
-StartupWMClass=com.example.foto_sync_desktop
+StartupWMClass=com.example.lazo_desktop
 EOF
 chmod 644 "$temporary_file"
 mv "$temporary_file" "$desktop_file"

@@ -1,4 +1,4 @@
-import 'package:foto_sync_mobile/media/media_observer.dart';
+import 'package:lazo_mobile/media/media_observer.dart';
 import 'package:test/test.dart';
 
 void main() {

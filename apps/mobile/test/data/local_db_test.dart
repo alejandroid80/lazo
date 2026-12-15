@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:foto_sync_core/foto_sync_core.dart';
-import 'package:foto_sync_mobile/data/local_db.dart';
-import 'package:foto_sync_mobile/data/upload_queue.dart';
+import 'package:lazo_core/lazo_core.dart';
+import 'package:lazo_mobile/data/local_db.dart';
+import 'package:lazo_mobile/data/upload_queue.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -54,7 +54,7 @@ void main() {
     () async {
       final dir = await Directory.systemTemp.createTemp('fs_queue_migration_');
       final legacyDb = await openDatabase(
-        p.join(dir.path, 'fotosync_queue.sqlite'),
+        p.join(dir.path, 'lazo_queue.sqlite'),
         version: 3,
         onCreate: (db, version) async {
           for (final sql in mobileSchema) {
