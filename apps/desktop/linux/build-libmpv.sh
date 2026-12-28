@@ -76,6 +76,7 @@ meson setup build --prefix="$prefix" --libdir=lib --buildtype=release \
   --auto-features=disabled \
   -Dlibmpv=true -Dcplayer=false -Dgpl=false -Dplain-gl=enabled -Dgl=enabled \
   -Dpulse=enabled -Dalsa=enabled -Dzlib=enabled \
+  -Dlua=disabled \
   -Dc_link_args='-Wl,-Bsymbolic -Wl,--exclude-libs,ALL -static-libgcc'
 ninja -C build
 install -Dm755 "$(readlink -f build/libmpv.so.2)" "$out/libmpv.so.2"
@@ -83,4 +84,13 @@ strip --strip-unneeded "$out/libmpv.so.2"
 
 echo "libmpv lista en $out/libmpv.so.2"
 ls -l "$out/libmpv.so.2"
-readelf -d "$out/libmpv.so.2" | grep NEEDED
+
+# Cualquier otra dependencia impediría arrancar Lazo en sistemas sin ella.
+allowed='lib(c|m|z|asound|pulse|fontconfig|freetype|fribidi|harfbuzz)\.so\.[0-9]+'
+needed=$(readelf -d "$out/libmpv.so.2" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+echo "$needed"
+if unexpected=$(grep -vxE "$allowed" <<< "$needed"); then
+  echo "Dependencias no previstas: $unexpected" >&2
+  rm "$out/libmpv.so.2"
+  exit 1
+fi
