@@ -56,9 +56,40 @@ jobs:
         working-directory: apps/mobile
         run: flutter test
 
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Faltan los secretos de firma de Android"
+            exit 1
+          fi
+          umask 077
+          keystore="$RUNNER_TEMP/lazo-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          {
+            echo "storeFile=$keystore"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=lazo"
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > apps/mobile/android/key.properties
+
       - name: Build Android APK
         working-directory: apps/mobile
         run: flutter build apk --release
+
+      # Android solo actualiza la app si la firma no cambia entre versiones.
+      - name: Verify APK signature
+        env:
+          EXPECTED_CERT: "0df82c806e2bbd3852702e025d57fb04102194b61c5b6cb214376386c9d1160c"
+        shell: bash
+        run: |
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          certs="$("$apksigner" verify --print-certs apps/mobile/build/app/outputs/flutter-apk/app-release.apk)"
+          echo "$certs"
+          grep -q "$EXPECTED_CERT" <<< "$certs"
 
       - name: Package APK
         shell: bash
