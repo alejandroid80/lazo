@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -85,8 +86,18 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   }
 
   VideoPlaybackEngine _createEngine() {
-    MediaKit.ensureInitialized();
+    MediaKit.ensureInitialized(libmpv: _bundledLibmpv());
     return _MediaKitVideoPlaybackEngine();
+  }
+
+  /// libmpv incluida en el paquete de Linux. Se indica su ruta para no cargar
+  /// además la del sistema, que puede ser otra versión.
+  String? _bundledLibmpv() {
+    if (!Platform.isLinux) return null;
+    final file = File(
+      '${File(Platform.resolvedExecutable).parent.path}/lib/libmpv.so.2',
+    );
+    return file.existsSync() ? file.path : null;
   }
 
   void _handleStreamError([Object? error]) {

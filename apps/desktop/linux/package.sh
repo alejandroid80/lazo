@@ -26,6 +26,12 @@ if [ ! -x "$bundle_dir/lazo_desktop" ]; then
   exit 1
 fi
 
+libmpv_dir="$desktop_dir/build/libmpv"
+if [ ! -f "$libmpv_dir/libmpv.so.2" ]; then
+  "$script_dir/build-libmpv.sh" "$libmpv_dir"
+fi
+"$script_dir/bundle-libmpv.sh" "$libmpv_dir/libmpv.so.2" "$bundle_dir"
+
 package_root="$stage/lazo-linux-x64"
 mkdir -p \
   "$package_root/apps/desktop/build/linux/x64/release" \
@@ -47,7 +53,7 @@ Lazo para Linux x64
 3. Abre Lazo desde el menú de aplicaciones.
 
 El instalador configura la aplicación y el icono para el usuario actual.
-Requiere GTK 3 y libmpv para reproducir vídeos. FFmpeg debe estar disponible
+Requiere GTK 3. FFmpeg debe estar disponible
 en PATH para crear miniaturas de vídeos.
 EOF
 chmod +x "$package_root/apps/desktop/linux/install.sh"

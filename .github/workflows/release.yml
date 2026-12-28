@@ -115,7 +115,19 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libmimalloc-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libmimalloc-dev \
+            patchelf nasm meson zlib1g-dev libfreetype-dev libfribidi-dev libharfbuzz-dev \
+            libfontconfig-dev libpulse-dev libasound2-dev libgl-dev
+
+      - uses: actions/cache@v6
+        id: libmpv
+        with:
+          path: libmpv-build
+          key: libmpv-${{ runner.os }}-${{ hashFiles('apps/desktop/linux/build-libmpv.sh') }}
+
+      - name: Build bundled libmpv
+        if: steps.libmpv.outputs.cache-hit != 'true'
+        run: apps/desktop/linux/build-libmpv.sh libmpv-build
 
       - uses: subosito/flutter-action@v2
         with:
@@ -135,6 +147,11 @@ jobs:
         working-directory: apps/desktop
         run: flutter build linux --release
 
+      - name: Bundle libmpv
+        run: >-
+          apps/desktop/linux/bundle-libmpv.sh libmpv-build/libmpv.so.2
+          apps/desktop/build/linux/x64/release/bundle
+
       - name: Package Linux tarball
         shell: bash
         run: |
@@ -153,7 +170,7 @@ jobs:
           2. Ejecuta ./apps/desktop/linux/install.sh
           3. Abre Lazo desde el menú de aplicaciones.
 
-          Requisitos: GTK 3. FFmpeg habilita las miniaturas de vídeo. libmpv habilita la reproducción integrada.
+          Requisitos: GTK 3. FFmpeg habilita las miniaturas de vídeo.
           EOF
           mkdir -p dist
           tar -C dist -czf "dist/${pkg}.tar.gz" "$pkg"
@@ -163,6 +180,33 @@ jobs:
           name: lazo-linux
           path: dist/lazo-linux-x64-${{ needs.version.outputs.version }}-1.tar.gz
           if-no-files-found: error
+
+  # Máquina limpia, sin libmpv: el paquete tiene que funcionar por sí solo.
+  linux-smoke:
+    needs: [version, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.tag }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: lazo-linux
+          path: dist
+
+      - name: Install and start the package
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 xvfb
+          if ldconfig -p | grep libmpv; then
+            echo "::error::La máquina de prueba no debería tener libmpv"
+            exit 1
+          fi
+          tar -xzf dist/*.tar.gz
+          ./lazo-linux-x64-*/apps/desktop/linux/install.sh
+          xvfb-run -a apps/desktop/linux/smoke-test.sh "$HOME/.local/opt/lazo/lazo_desktop"
 
   windows:
     needs: version
@@ -209,7 +253,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [version, android, linux, windows]
+    needs: [version, android, linux, linux-smoke, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
