@@ -98,6 +98,56 @@ void main() {
     await tester.runAsync(fixture.dispose);
   });
 
+  testWidgets('Actualizar carga las fotos recién sincronizadas', (
+    tester,
+  ) async {
+    final fixture = await setUpFixture(tester);
+    MediaItem photo(String name) => MediaItem(
+      sha256: name,
+      originalName: name,
+      relativePath: 'media/2026/07/$name',
+      mime: 'image/jpeg',
+      size: 10,
+      takenAt: 100,
+      importedAt: 200,
+    );
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GalleryScreen(
+            media: fixture.media,
+            albums: fixture.albums,
+            cache: fixture.cache,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'playa');
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await fixture.media.insert(photo('playa.jpg'));
+      await fixture.media.insert(photo('monte.jpg'));
+    });
+    await tester.pump();
+    expect(find.text('playa.jpg'), findsNothing);
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Actualizar'));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+
+    expect(find.text('playa.jpg'), findsOneWidget);
+    // La búsqueda activa se mantiene.
+    expect(find.text('monte.jpg'), findsNothing);
+    expect(find.text('Vista actualizada.'), findsOneWidget);
+
+    await tester.runAsync(fixture.dispose);
+  });
+
   testWidgets('al abrir un vídeo desde la galería se muestra el reproductor', (
     tester,
   ) async {

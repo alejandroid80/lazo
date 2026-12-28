@@ -48,6 +48,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int? _albumId;
   String? _yearMonth;
   bool _loading = true;
+  bool _refreshing = false;
   bool _selectionMode = false;
   final Set<int> _selectedIds = {};
   List<MediaItem> _items = [];
@@ -129,6 +130,27 @@ class _GalleryScreenState extends State<GalleryScreen> {
       _selectedIds.removeWhere((id) => !visibleIds.contains(id));
       if (_selectedIds.isEmpty) _selectionMode = false;
     });
+  }
+
+  /// Vuelve a leer la biblioteca para mostrar lo recién sincronizado, sin
+  /// perder la sección, la búsqueda ni el orden actuales.
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    String message;
+    try {
+      await _reload();
+      message = 'Vista actualizada.';
+    } catch (_) {
+      message = 'No se pudo actualizar la vista.';
+    }
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
+      );
   }
 
   void _selectAll() {
@@ -279,6 +301,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 ),
               ]
             : [
+                Tooltip(
+                  message: 'Cargar las fotos recién sincronizadas',
+                  child: TextButton.icon(
+                    onPressed: _refreshing ? null : _refresh,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Actualizar'),
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.album),
                   tooltip: 'Gestionar álbumes',
