@@ -199,7 +199,9 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-0t64 libpulse0 xvfb
+          # Bibliotecas básicas que trae cualquier escritorio.
+          sudo apt-get install -y libgtk-3-0t64 libpulse0 libasound2t64 \
+            libegl1 libgles2 libgl1-mesa-dri xvfb
           if ldconfig -p | grep libmpv; then
             echo "::error::La máquina de prueba no debería tener libmpv"
             exit 1
