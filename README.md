@@ -55,9 +55,9 @@ para descargar la versión más reciente:
 
 | Plataforma | Descarga | Instalación |
 |---|---|---|
-| Windows x64 | [Lazo para Windows](https://github.com/alejandroid80/lazo/releases/download/v1.0.3/lazo-windows-x64.zip) | Extrae el ZIP y ejecuta `lazo_desktop.exe`. Puede ser necesario instalar el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). |
-| Linux x64 | [Paquete de Lazo para Linux](https://github.com/alejandroid80/lazo/releases/download/v1.0.3/lazo-linux-x64-1.0.3-1.tar.gz) | Extrae el `.tar.gz` y ejecuta `./apps/desktop/linux/install.sh`. Después, abre Lazo desde el menú de aplicaciones. Requiere GTK 3; FFmpeg habilita las miniaturas de vídeo. |
-| Android | [APK de Lazo](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-android-1.0.3.apk) | Descarga e instala el APK. Android puede pedir permiso para instalar aplicaciones desde esa fuente. |
+| Windows x64 | [Lazo para Windows](https://github.com/alejandroid80/lazo/releases/download/v1.0.4/lazo-windows-x64.zip) | Extrae el ZIP y ejecuta `lazo_desktop.exe`. Puede ser necesario instalar el [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist). |
+| Linux x64 | [Paquete de Lazo para Linux](https://github.com/alejandroid80/lazo/releases/download/v1.0.4/lazo-linux-x64-1.0.4-1.tar.gz) | Extrae el `.tar.gz` y ejecuta `./apps/desktop/linux/install.sh`. Después, abre Lazo desde el menú de aplicaciones. Requiere GTK 3; FFmpeg habilita las miniaturas de vídeo. |
+| Android | [APK de Lazo](https://github.com/alejandroid80/lazo/releases/latest/download/lazo-android-1.0.4.apk) | Descarga e instala el APK. Android puede pedir permiso para instalar aplicaciones desde esa fuente. |
 
 ## Primeros pasos
 
@@ -94,7 +94,8 @@ Opcionalmente, `SHA256SUMS.txt` con el formato `hash  nombre-del-asset`; si
 está presente, la app comprueba la integridad de la descarga antes de instalar.
 En Android, el APK nuevo debe estar firmado con la misma clave que el
 instalado; si cambia la firma, Android rechazará la actualización y habrá que
-desinstalar y volver a instalar Lazo una vez.
+desinstalar y volver a instalar Lazo una vez. Desde la 1.0.4 todas las releases
+usan la misma clave; las versiones anteriores requieren esa reinstalación.
 
 ## Privacidad y seguridad de red
 
