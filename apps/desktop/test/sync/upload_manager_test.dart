@@ -32,7 +32,9 @@ void main() {
   );
 
   test('check devuelve exists cuando el hash ya está indexado', () async {
-    final (manager, _, db) = await setup();
+    final (manager, layout, db) = await setup();
+    final file = await layout.media('hash1', 'image/jpeg', 1000);
+    await file.writeAsString('abcdef');
     await manager.media.insert(
       MediaItem(
         sha256: 'hash1',
@@ -47,6 +49,110 @@ void main() {
     final res = await manager.check(request);
     expect(res.status, CheckStatus.exists);
     await db.close();
+  });
+
+  group('una copia ya guardada', () {
+    final bytes = utf8.encode('abcdef');
+    final hash = sha256.convert(bytes).toString();
+    final req = CheckRequest(
+      sha256: hash,
+      size: bytes.length,
+      originalName: 'a.jpg',
+      mime: 'image/jpeg',
+      takenAt: 1000,
+    );
+
+    Future<int> upload(UploadManager manager) async {
+      final id = (await manager.check(req)).uploadId!;
+      await manager.acceptChunk(id, 0, bytes);
+      return manager.complete(id);
+    }
+
+    /// Sesión sobrante del mismo archivo, como las que dejaba el móvil al
+    /// reintentar.
+    Future<void> insertSession(
+      Database db,
+      PathLayout layout,
+      String id,
+      List<int> content,
+    ) async {
+      await db.insert('uploads', {
+        'upload_id': id,
+        'sha256': hash,
+        'expected_size': bytes.length,
+        'original_name': 'a.jpg',
+        'mime': 'image/jpeg',
+        'taken_at': 1000,
+        'total_chunks': 1,
+        'received_chunks': 1,
+        'created_at': 1,
+      });
+      final dir = layout.incoming(id);
+      await dir.create(recursive: true);
+      await File('${dir.path}/000000').writeAsBytes(content);
+    }
+
+    test('no se toca si llega otra subida corrupta', () async {
+      final (manager, layout, db) = await setup();
+      final mediaId = await upload(manager);
+      await insertSession(db, layout, 'otra', utf8.encode('xxx'));
+
+      expect(await manager.complete('otra'), mediaId);
+
+      final file = await layout.media(hash, 'image/jpeg', 1000);
+      expect(await file.readAsBytes(), bytes);
+      await db.close();
+    });
+
+    test('sobrevive a dos subidas que terminan a la vez', () async {
+      final (manager, layout, db) = await setup();
+      await insertSession(db, layout, 'una', bytes);
+      await insertSession(db, layout, 'dos', bytes);
+
+      final ids = await Future.wait([
+        manager.complete('una'),
+        manager.complete('dos'),
+      ]);
+
+      expect(ids.first, ids.last);
+      final file = await layout.media(hash, 'image/jpeg', 1000);
+      expect(await file.readAsBytes(), bytes);
+      await db.close();
+    });
+
+    for (final (name, damage) in [
+      ('falta', (File f) => f.delete()),
+      ('está cortada', (File f) => f.writeAsBytes([97, 98])),
+    ]) {
+      test('se vuelve a pedir y se repara si $name', () async {
+        final (manager, layout, db) = await setup();
+        final mediaId = await upload(manager);
+        final file = await layout.media(hash, 'image/jpeg', 1000);
+        await damage(file);
+        final thumb = layout.thumb(hash);
+        await thumb.writeAsString('vieja');
+
+        expect((await manager.check(req)).status, CheckStatus.needed);
+        expect(await upload(manager), mediaId);
+
+        expect(await file.readAsBytes(), bytes);
+        expect(await thumb.exists(), isFalse);
+        expect((await manager.check(req)).status, CheckStatus.exists);
+        await db.close();
+      });
+    }
+
+    test('una subida corrupta no deja restos en la biblioteca', () async {
+      final (manager, layout, db) = await setup();
+      await insertSession(db, layout, 'mala', utf8.encode('xxx'));
+      await expectLater(
+        manager.complete('mala'),
+        throwsA(isA<UnprocessableException>()),
+      );
+      final file = await layout.media(hash, 'image/jpeg', 1000);
+      expect(await file.exists(), isFalse);
+      await db.close();
+    });
   });
 
   test('check reutiliza el uploadId de una sesión incompleta', () async {
@@ -109,7 +215,10 @@ void main() {
     final id = (await manager.check(declared)).uploadId!;
     await manager.acceptChunk(id, 0, utf8.encode('abc'));
     await manager.acceptChunk(id, 1, utf8.encode('def'));
-    expect(() => manager.complete(id), throwsA(isA<UnprocessableException>()));
+    await expectLater(
+      manager.complete(id),
+      throwsA(isA<UnprocessableException>()),
+    );
     await db.close();
   });
 

@@ -13,9 +13,15 @@ class UploadManager {
   final MediaRepository media;
   UploadManager(this._db, this._layout, this.media);
 
+  Future<void> _completing = Future.value();
+
   Future<CheckResponse> check(CheckRequest req) async {
-    final known = await media.idByHash(req.sha256);
-    if (known != null) return CheckResponse.exists();
+    // Estar en la base de datos no basta: si el archivo falta o está cortado,
+    // se vuelve a pedir al móvil.
+    final known = await media.byHash(req.sha256);
+    if (known != null && await media.isIntact(known)) {
+      return CheckResponse.exists();
+    }
 
     final rows = await _db.query(
       'uploads',
@@ -84,8 +90,23 @@ class UploadManager {
     return ChunkAck(index, index + 1);
   }
 
-  Future<int> complete(String uploadId) async {
+  /// Finaliza las subidas de una en una para que dos sesiones del mismo
+  /// archivo no se pisen.
+  Future<int> complete(String uploadId) {
+    final result = _completing.then((_) => _complete(uploadId));
+    _completing = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<int> _complete(String uploadId) async {
     final session = await _session(uploadId);
+    final sha = session['sha256'] as String;
+    final known = await media.byHash(sha);
+    if (known != null && await media.isIntact(known)) {
+      await _discard(uploadId);
+      return known.id!;
+    }
+
     final total = (session['total_chunks'] as num).toInt();
     final received = (session['received_chunks'] as num).toInt();
     if (received < total) {
@@ -104,24 +125,34 @@ class UploadManager {
       }
     }
 
-    final sha = session['sha256'] as String;
     final mime = session['mime'] as String;
     final takenAt = (session['taken_at'] as num).toInt();
-    final finalFile = await _layout.media(sha, mime, takenAt);
-    final sink = finalFile.openWrite();
+    final finalFile = known == null
+        ? await _layout.media(sha, mime, takenAt)
+        : File(media.absolutePath(known));
+    // Se ensambla aparte y solo se mueve a la biblioteca tras verificarlo: un
+    // fallo a medias nunca toca un archivo ya guardado.
+    final partial = File(p.join(incomingDir.path, 'assembled.part'));
+    final output = await partial.open(mode: FileMode.write);
     // El cliente puede dividir el archivo en chunks más pequeños que chunkSize,
     // así que se ensamblan todos los chunks recibidos, no solo el total estimado.
-    for (final chunk in chunks) {
-      sink.add(await chunk.readAsBytes());
+    try {
+      for (final chunk in chunks) {
+        await output.writeFrom(await chunk.readAsBytes());
+      }
+      await output.flush();
+    } finally {
+      await output.close();
     }
-    await sink.close();
 
-    final actualHash = await sha256File(finalFile);
+    final actualHash = await sha256File(partial);
     if (actualHash != sha) {
-      await finalFile.delete();
       await _discardFiles(uploadId);
       throw const UnprocessableException('el hash del archivo no coincide');
     }
+    await finalFile.parent.create(recursive: true);
+    await partial.rename(finalFile.path);
+    if (known != null) await _discardThumbs(sha);
 
     final mediaId = await media.insert(
       MediaItem(
@@ -148,6 +179,13 @@ class UploadManager {
     if (rows.isEmpty)
       throw NotFoundException('sesión de subida no encontrada: $uploadId');
     return rows.first;
+  }
+
+  /// Las miniaturas de un archivo dañado no valen para el reparado.
+  Future<void> _discardThumbs(String sha) async {
+    for (final thumb in [_layout.thumb(sha), _layout.videoThumb(sha)]) {
+      if (await thumb.exists()) await thumb.delete();
+    }
   }
 
   Future<void> _discardFiles(String uploadId) async {

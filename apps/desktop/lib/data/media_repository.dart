@@ -34,6 +34,21 @@ class MediaRepository {
     return rows.isEmpty ? null : rows.first['id'] as int;
   }
 
+  Future<MediaItem?> byHash(String sha256) async {
+    final rows = await _db.query(
+      'media',
+      where: 'sha256 = ?',
+      whereArgs: [sha256],
+    );
+    return rows.isEmpty ? null : MediaItem.fromDb(rows.first);
+  }
+
+  /// Comprueba que el archivo sigue en disco con el tamaño original.
+  Future<bool> isIntact(MediaItem item) async {
+    final stat = await File(absolutePath(item)).stat();
+    return stat.type == FileSystemEntityType.file && stat.size == item.size;
+  }
+
   Future<List<MediaItem>> list({
     String? query,
     bool? favorite,
