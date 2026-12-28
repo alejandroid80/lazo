@@ -173,7 +173,12 @@ void main() {
       await tester.pump();
 
       expect(find.byType(MediaThumbnail), findsOneWidget);
+      expect(find.text('one.jpg'), findsOneWidget);
+      expect(find.text('hash-one'), findsNothing);
 
+      expect(find.text('Borrar seleccionadas (0)'), findsOneWidget);
+      await tester.tap(find.text('one.jpg'));
+      await tester.pump();
       await tester.tap(find.text('Borrar seleccionadas (1)'));
       await tester.pumpAndSettle();
 
@@ -204,6 +209,130 @@ void main() {
       });
     },
   );
+
+  group('selección por arrastre', () {
+    late Directory dir;
+    late Database db;
+
+    Future<void> open(WidgetTester tester, {bool grid = false}) async {
+      SharedPreferences.setMockInitialValues({
+        if (grid) 'cleanupViewMode': 'grid',
+      });
+      await tester.runAsync(() async {
+        final prefs = await SharedPreferences.getInstance();
+        dir = await Directory.systemTemp.createTemp('fs_cleanup_drag_');
+        db = await LocalDb(dir.path).open();
+        for (var i = 0; i < 40; i++) {
+          await db.insert('synced_media', {
+            'local_uri': 'file:///tmp/$i.jpg',
+            'sha256': 'hash-$i',
+            'original_name': 'foto-$i.jpg',
+            'asset_id': 'asset-$i',
+            'synced_at': 1000 - i,
+          });
+        }
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SyncedCleanupScreen(synced: SyncedStore(db), prefs: prefs),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+    }
+
+    Future<void> close(WidgetTester tester) => tester.runAsync(() async {
+      await db.close();
+      await dir.delete(recursive: true);
+    });
+
+    Future<TestGesture> longPress(WidgetTester tester, String name) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(name)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      return gesture;
+    }
+
+    Finder count(int n) => find.text('Borrar seleccionadas ($n)');
+
+    for (final grid in [false, true]) {
+      testWidgets('selecciona un rango en ${grid ? 'cuadrícula' : 'lista'}', (
+        tester,
+      ) async {
+        await open(tester, grid: grid);
+        final gesture = await longPress(tester, 'foto-1.jpg');
+        expect(count(1), findsOneWidget);
+
+        await gesture.moveTo(tester.getCenter(find.text('foto-4.jpg')));
+        await tester.pump();
+        expect(count(4), findsOneWidget);
+
+        // Retroceder reduce la selección.
+        await gesture.moveTo(tester.getCenter(find.text('foto-2.jpg')));
+        await tester.pump();
+        expect(count(2), findsOneWidget);
+        await gesture.up();
+        await tester.pump();
+        expect(count(2), findsOneWidget);
+
+        // Un toque normal sigue marcando y desmarcando de una en una.
+        await tester.tap(find.text('foto-0.jpg'));
+        await tester.pump();
+        expect(count(3), findsOneWidget);
+        await close(tester);
+      });
+    }
+
+    testWidgets('desmarca un rango si empieza en una marcada', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Seleccionar todas'));
+      await tester.pump();
+      expect(count(40), findsOneWidget);
+
+      final gesture = await longPress(tester, 'foto-0.jpg');
+      await gesture.moveTo(tester.getCenter(find.text('foto-2.jpg')));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(count(37), findsOneWidget);
+
+      // El mismo botón completa la selección y después la quita.
+      await tester.tap(find.byTooltip('Seleccionar todas'));
+      await tester.pump();
+      expect(count(40), findsOneWidget);
+      await tester.tap(find.byTooltip('Quitar la selección'));
+      await tester.pump();
+      expect(count(0), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('se desplaza sola al llegar al borde', (tester) async {
+      await open(tester);
+      final gesture = await longPress(tester, 'foto-0.jpg');
+      final area = tester.getRect(find.byType(ListView));
+      await gesture.moveTo(Offset(area.center.dx, area.bottom - 2));
+      for (var i = 0; i < 400; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.text('foto-39.jpg'), findsOneWidget);
+      expect(count(40), findsOneWidget);
+      await gesture.up();
+      await tester.pump();
+      await close(tester);
+    });
+
+    testWidgets('deslizar sin mantener pulsado solo desplaza la lista', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pump();
+      expect(count(0), findsOneWidget);
+      expect(find.text('foto-0.jpg'), findsNothing);
+      await close(tester);
+    });
+  });
 
   testWidgets(
     'alterna entre vista de lista y cuadrícula y recuerda la elección',

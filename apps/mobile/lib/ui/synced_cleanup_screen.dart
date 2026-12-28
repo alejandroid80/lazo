@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/synced_store.dart';
 import '../sync/cleanup_verifier.dart';
+import 'drag_select_area.dart';
 import 'lazo_feedback.dart';
 import 'media_thumbnail.dart';
 
@@ -35,12 +36,66 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
   bool _gridView = false;
   List<Map<String, Object?>> _items = [];
   final Set<String> _selectedUris = {};
+  final _scrollController = ScrollController();
+
+  /// Arrastre en curso: elemento inicial, si marca o desmarca, y la selección
+  /// que había antes, para que retroceder con el dedo deshaga lo abarcado.
+  int _dragAnchor = 0;
+  bool _dragSelects = true;
+  Set<String> _beforeDrag = {};
 
   @override
   void initState() {
     super.initState();
     _gridView = widget.prefs?.getString(_viewModeKey) == 'grid';
     _load();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  String _uriAt(int index) => _items[index]['local_uri'] as String;
+
+  void _startDrag(int index) {
+    _dragAnchor = index;
+    _dragSelects = !_selectedUris.contains(_uriAt(index));
+    _beforeDrag = {..._selectedUris};
+    _dragTo(index);
+  }
+
+  void _dragTo(int index) {
+    final first = index < _dragAnchor ? index : _dragAnchor;
+    final last = index < _dragAnchor ? _dragAnchor : index;
+    final range = [for (var i = first; i <= last; i++) _uriAt(i)];
+    setState(() {
+      _selectedUris
+        ..clear()
+        ..addAll(_beforeDrag);
+      _dragSelects
+          ? _selectedUris.addAll(range)
+          : _selectedUris.removeAll(range);
+    });
+  }
+
+  void _toggleAll() {
+    setState(() {
+      if (_selectedUris.length == _items.length) {
+        _selectedUris.clear();
+      } else {
+        _selectedUris.addAll(_items.map((e) => e['local_uri'] as String));
+      }
+    });
+  }
+
+  /// Nombre del archivo; nunca identificadores internos.
+  String _titleOf(Map<String, Object?> item) {
+    final name = (item['original_name'] as String?)?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    final segments = Uri.parse(item['local_uri'] as String).pathSegments;
+    return segments.isEmpty ? 'Sin nombre' : segments.last;
   }
 
   void _toggleView() {
@@ -56,15 +111,15 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     if (!mounted) return;
     setState(() {
       _items = items;
-      _selectedUris
-        ..clear()
-        ..addAll(items.map((e) => e['local_uri'] as String));
+      _selectedUris.clear();
       _loading = false;
     });
   }
 
   Future<void> _deleteSelected() async {
-    var selected = _items.where((e) => _selectedUris.contains(e['local_uri'] as String)).toList();
+    var selected = _items
+        .where((e) => _selectedUris.contains(e['local_uri'] as String))
+        .toList();
     if (selected.isEmpty) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -158,9 +213,7 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     } else if (deletedCount == 0) {
       showLazoSnackBar(
         context,
-        kept > 0
-            ? 'No se ha borrado nada.$keptMessage'
-            : 'No se eliminó ningún elemento. Comprueba los permisos de Android.',
+        kept > 0 ? 'No se ha borrado nada.$keptMessage' : 'No se eliminó ningún elemento. Comprueba los permisos de Android.',
         icon: Icons.info_outline_rounded,
         isError: true,
       );
@@ -176,38 +229,40 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
 
   Widget _buildList() {
     return ListView.builder(
+      controller: _scrollController,
       itemCount: _items.length,
       itemBuilder: (context, index) {
         final item = _items[index];
         final uri = item['local_uri'] as String;
-        final name = (item['original_name'] as String?)?.trim();
-        final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
+        final title = _titleOf(item);
         final checked = _selectedUris.contains(uri);
-        return CheckboxListTile(
-          value: checked,
-          secondary: SizedBox(
-            width: 56,
-            height: 56,
-            child: MediaThumbnail(
-              assetId: item['asset_id'] as String?,
-              localUri: uri,
-              size: 160,
-              borderRadius: BorderRadius.circular(8),
-              placeholderIconSize: 24,
+        return DragSelectItem(
+          index: index,
+          child: CheckboxListTile(
+            value: checked,
+            secondary: SizedBox(
+              width: 56,
+              height: 56,
+              child: MediaThumbnail(
+                assetId: item['asset_id'] as String?,
+                localUri: uri,
+                size: 160,
+                borderRadius: BorderRadius.circular(8),
+                placeholderIconSize: 24,
+              ),
             ),
-          ),
-          controlAffinity: ListTileControlAffinity.trailing,
-          title: Text(title),
-          subtitle: Text(item['sha256'] as String),
-          onChanged: _deleting
-              ? null
-              : (v) => setState(() {
+            controlAffinity: ListTileControlAffinity.trailing,
+            title: Text(title),
+            onChanged: _deleting
+                ? null
+                : (v) => setState(() {
                     if (v == true) {
                       _selectedUris.add(uri);
                     } else {
                       _selectedUris.remove(uri);
                     }
                   }),
+          ),
         );
       },
     );
@@ -215,6 +270,7 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
 
   Widget _buildGrid() {
     return GridView.builder(
+      controller: _scrollController,
       padding: const EdgeInsets.all(8),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 128,
@@ -226,22 +282,24 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
       itemBuilder: (context, index) {
         final item = _items[index];
         final uri = item['local_uri'] as String;
-        final name = (item['original_name'] as String?)?.trim();
-        final title = (name == null || name.isEmpty) ? uri.split('/').last : name;
+        final title = _titleOf(item);
         final checked = _selectedUris.contains(uri);
-        return _CleanupGridTile(
-          assetId: item['asset_id'] as String?,
-          localUri: uri,
-          title: title,
-          selected: checked,
-          enabled: !_deleting,
-          onToggle: () => setState(() {
-            if (checked) {
-              _selectedUris.remove(uri);
-            } else {
-              _selectedUris.add(uri);
-            }
-          }),
+        return DragSelectItem(
+          index: index,
+          child: _CleanupGridTile(
+            assetId: item['asset_id'] as String?,
+            localUri: uri,
+            title: title,
+            selected: checked,
+            enabled: !_deleting,
+            onToggle: () => setState(() {
+              if (checked) {
+                _selectedUris.remove(uri);
+              } else {
+                _selectedUris.add(uri);
+              }
+            }),
+          ),
         );
       },
     );
@@ -253,6 +311,18 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
       appBar: AppBar(
         title: const Text('Borrar sincronizadas'),
         actions: [
+          if (_items.isNotEmpty)
+            IconButton(
+              tooltip: _selectedUris.length == _items.length
+                  ? 'Quitar la selección'
+                  : 'Seleccionar todas',
+              icon: Icon(
+                _selectedUris.length == _items.length
+                    ? Icons.deselect
+                    : Icons.select_all,
+              ),
+              onPressed: _deleting ? null : _toggleAll,
+            ),
           IconButton(
             tooltip: _gridView ? 'Vista de lista' : 'Vista de cuadrícula',
             icon: Icon(
@@ -265,36 +335,56 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _items.isEmpty
-              ? const Center(child: Text('No hay fotos marcadas como sincronizadas.'))
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        'Selecciona las fotos ya sincronizadas con el PC que quieres borrar del móvil. '
-                        'Solo se borran las que Android permite eliminar.',
-                      ),
-                    ),
-                    Expanded(
-                      child: _gridView ? _buildGrid() : _buildList(),
-                    ),
-                    SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _deleting || _selectedUris.isEmpty ? null : _deleteSelected,
-                            icon: _deleting
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                : const Icon(Icons.delete_outline),
-                            label: Text(_deleting ? 'Borrando…' : 'Borrar seleccionadas (${_selectedUris.length})'),
-                          ),
+          ? const Center(
+              child: Text('No hay fotos marcadas como sincronizadas.'),
+            )
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Selecciona las fotos ya sincronizadas con el PC que quieres borrar del móvil. '
+                    'Mantén pulsada una y arrastra para seleccionar varias.',
+                  ),
+                ),
+                Expanded(
+                  child: DragSelectArea(
+                    controller: _scrollController,
+                    enabled: !_deleting,
+                    onStart: _startDrag,
+                    onUpdate: _dragTo,
+                    child: _gridView ? _buildGrid() : _buildList(),
+                  ),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _deleting || _selectedUris.isEmpty
+                            ? null
+                            : _deleteSelected,
+                        icon: _deleting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.delete_outline),
+                        label: Text(
+                          _deleting
+                              ? 'Borrando…'
+                              : 'Borrar seleccionadas (${_selectedUris.length})',
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
+              ],
+            ),
     );
   }
 }
@@ -330,7 +420,11 @@ class _CleanupGridTile extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  MediaThumbnail(assetId: assetId, localUri: localUri, size: 160),
+                  MediaThumbnail(
+                    assetId: assetId,
+                    localUri: localUri,
+                    size: 160,
+                  ),
                   Positioned(
                     top: 4,
                     right: 4,
@@ -341,12 +435,16 @@ class _CleanupGridTile extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.all(2),
                       child: Icon(
-                        selected ? Icons.check_box : Icons.check_box_outline_blank,
+                        selected
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
                         size: 18,
                         color: selected
                             ? LazoPalette.primary
                             : colorScheme.onSurfaceVariant,
-                        semanticLabel: selected ? 'Seleccionada' : 'No seleccionada',
+                        semanticLabel: selected
+                            ? 'Seleccionada'
+                            : 'No seleccionada',
                       ),
                     ),
                   ),
