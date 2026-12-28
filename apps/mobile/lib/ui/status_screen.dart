@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/synced_store.dart';
 import '../data/upload_queue.dart';
 import '../media/folder_selection.dart';
+import '../sync/cleanup_verifier.dart';
+import '../sync/sync_client.dart';
 import '../updates/mobile_updater.dart';
 import 'bug_report_dialog.dart';
 import 'folders_screen.dart';
@@ -24,6 +26,7 @@ class StatusScreen extends StatefulWidget {
   final VoidCallback onPair;
   final SharedPreferences prefs;
   final MobileUpdater? updater;
+  final PairingInfo? pairing;
   const StatusScreen({
     super.key,
     required this.queue,
@@ -33,6 +36,7 @@ class StatusScreen extends StatefulWidget {
     required this.onPair,
     required this.prefs,
     this.updater,
+    this.pairing,
   });
 
   @override
@@ -171,11 +175,19 @@ class _StatusScreenState extends State<StatusScreen> {
 
   Future<void> _openCleanup() async {
     if (!mounted) return;
+    final pairing = widget.pairing;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SyncedCleanupScreen(
           synced: widget.syncedStore,
           prefs: widget.prefs,
+          verifier: pairing == null
+              ? null
+              : CleanupVerifier(
+                  client: SyncClient(pairing),
+                  queue: widget.queue,
+                  synced: widget.syncedStore,
+                ),
         ),
       ),
     );

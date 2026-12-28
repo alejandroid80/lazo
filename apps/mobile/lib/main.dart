@@ -169,6 +169,7 @@ class _LazoAppState extends State<LazoApp> {
                 rescanNow: () => _syncNow(rescan: true),
                 prefs: widget.prefs,
                 updater: widget.updater,
+                pairing: _pairing,
                 onPair: () async {
                   await Navigator.of(context).push(
                     MaterialPageRoute(

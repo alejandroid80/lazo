@@ -6,13 +6,22 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/synced_store.dart';
+import '../sync/cleanup_verifier.dart';
 import 'lazo_feedback.dart';
 import 'media_thumbnail.dart';
 
 class SyncedCleanupScreen extends StatefulWidget {
   final SyncedStore synced;
   final SharedPreferences? prefs;
-  const SyncedCleanupScreen({super.key, required this.synced, this.prefs});
+
+  /// Sin él (móvil sin emparejar) no se permite borrar nada.
+  final CleanupVerifier? verifier;
+  const SyncedCleanupScreen({
+    super.key,
+    required this.synced,
+    this.prefs,
+    this.verifier,
+  });
 
   @override
   State<SyncedCleanupScreen> createState() => _SyncedCleanupScreenState();
@@ -55,7 +64,7 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
   }
 
   Future<void> _deleteSelected() async {
-    final selected = _items.where((e) => _selectedUris.contains(e['local_uri'] as String)).toList();
+    var selected = _items.where((e) => _selectedUris.contains(e['local_uri'] as String)).toList();
     if (selected.isEmpty) return;
     final ok = await showDialog<bool>(
       context: context,
@@ -87,6 +96,31 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     if (ok != true || !mounted) return;
 
     setState(() => _deleting = true);
+    final verifier = widget.verifier;
+    var kept = 0;
+    try {
+      if (verifier == null) throw StateError('móvil sin emparejar');
+      final check = await verifier.verify(selected);
+      selected = check.safe;
+      kept = check.kept;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      showLazoSnackBar(
+        context,
+        'No se ha borrado nada: no se pudo comprobar que el ordenador '
+        'conserva los archivos. Abre Lazo en el ordenador e inténtalo de nuevo.',
+        icon: Icons.error_outline_rounded,
+        isError: true,
+      );
+      await _load();
+      return;
+    }
+    final keptMessage = kept == 0
+        ? ''
+        : ' ${kept == 1 ? 'Se conserva 1 elemento que no está completo' : 'Se conservan $kept elementos que no están completos'} '
+              'en el ordenador; vuelve a sincronizar.';
+
     final ids = <String>[];
     for (final item in selected) {
       final assetId = item['asset_id'] as String?;
@@ -124,14 +158,16 @@ class _SyncedCleanupScreenState extends State<SyncedCleanupScreen> {
     } else if (deletedCount == 0) {
       showLazoSnackBar(
         context,
-        'No se eliminó ningún elemento. Comprueba los permisos de Android.',
+        kept > 0
+            ? 'No se ha borrado nada.$keptMessage'
+            : 'No se eliminó ningún elemento. Comprueba los permisos de Android.',
         icon: Icons.info_outline_rounded,
         isError: true,
       );
     } else {
       showLazoSnackBar(
         context,
-        'Se han borrado $deletedCount elementos del móvil.',
+        'Se han borrado $deletedCount elementos del móvil.$keptMessage',
         icon: Icons.delete_outline_rounded,
       );
     }

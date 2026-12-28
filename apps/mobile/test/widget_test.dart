@@ -187,7 +187,17 @@ void main() {
 
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
+
+      // Sin ordenador con el que comprobarlo, confirmar tampoco borra nada.
+      await tester.tap(find.text('Borrar seleccionadas (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Borrar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('No se ha borrado nada'), findsOneWidget);
+
       await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(await synced.count(), 1);
         await db.close();
         await dir.delete(recursive: true);
